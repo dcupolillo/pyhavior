@@ -8,6 +8,8 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import pyqtSignal
 
+from pyhavior.core.arduino import ArduinoBoard
+
 
 class EnterCOMDialog(QDialog):
     """Dialog window to set the COM port for serial communication.
@@ -41,9 +43,10 @@ class EnterCOMDialog(QDialog):
         default_index = 0
 
         for i, port in enumerate(serial.tools.list_ports.comports()):
-            self.com.addItem(f"{port.device} - {port.description}", port.device)
+            board_name = ArduinoBoard.get_board_name(port)
+            self.com.addItem(f"{port.device} - {board_name}", port.device)
 
-            if "Arduino" in port.description:
+            if "Arduino" in board_name:
                 default_index = i
 
         if allow_none:
