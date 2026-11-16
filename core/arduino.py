@@ -4,8 +4,27 @@ from pathlib import Path
 from typing import Optional
 
 import serial
+import serial.tools.list_ports
 
 from pyhavior.core.clock import SessionClock
+
+
+# Common USB VID/PID pairs for official Arduino boards and clones
+ARDUINO_BOARDS = {
+    (0x2341, 0x0043): "Arduino Uno (Rev3)",
+    (0x2341, 0x0001): "Arduino Uno",
+    (0x2A03, 0x0043): "Arduino Uno (Clone/Genuino)",
+    (0x2341, 0x0042): "Arduino Mega 2560 (Rev3)",
+    (0x2341, 0x0010): "Arduino Mega 2560",
+    (0x2341, 0x8036): "Arduino Leonardo",
+    (0x2341, 0x8037): "Arduino Micro",
+    (0x2341, 0x0058): "Arduino Nano Every",
+    (0x2341, 0x0070): "Arduino Uno R4 Minima",
+    (0x2341, 0x1002): "Arduino Uno R4 WiFi",
+    (0x0403, 0x6001): "Arduino Nano / Duemilanove (FTDI Chip)",
+    (0x1A86, 0x7523): "Arduino Clone (CH340 USB-to-Serial Chip)",
+    (0x10C4, 0xEA60): "ESP32 / Arduino Clone (CP210x Chip)",
+}
 
 
 class ArduinoBoard:
@@ -33,6 +52,27 @@ class ArduinoBoard:
         board.save_log(path)
     """
 
+    @staticmethod
+    def get_board_name(port) -> str:
+        """
+        Detect Arduino board name from VID/PID.
+        
+        Parameters
+        ----------
+        port : serial.tools.list_ports.ListPortInfo
+            Port info from comports()
+            
+        Returns
+        -------
+        str
+            Board name if identified, otherwise generic description
+        """
+        if port.vid is not None and port.pid is not None:
+            board_name = ARDUINO_BOARDS.get((port.vid, port.pid))
+            if board_name:
+                return board_name
+        return port.description
+
     def __init__(
             self,
             port: Optional[str],
@@ -51,10 +91,36 @@ class ArduinoBoard:
         self._dry_open = False
         self._log: list = []  # (session_time, direction, payload)
         self._log_lock = threading.Lock()
+        self._board_name: Optional[str] = None
 
     @property
     def dry_run(self) -> bool:
         return self.port is None
+
+    @property
+    def board_name(self) -> Optional[str]:
+        """
+        Get the detected Arduino board name.
+        
+        Returns the board name if detected from VID/PID, None for dry-run,
+        or the generic description if not recognized.
+        
+        Returns
+        -------
+        Optional[str]
+            Board name, or None if in dry-run mode
+        """
+        if self.dry_run:
+            return None
+        
+        if self._board_name is None:
+            ports = {p.device: p for p in serial.tools.list_ports.comports()}
+            if self.port in ports:
+                self._board_name = self.get_board_name(ports[self.port])
+            else:
+                self._board_name = "Unknown"
+        
+        return self._board_name if self._board_name != "Unknown" else None
 
     @property
     def is_open(self) -> bool:
