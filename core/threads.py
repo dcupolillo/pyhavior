@@ -217,9 +217,8 @@ class SerialThread(QThread):
     the protocol then waits for `clock.start()` and runs until its duration
     elapses, `stop()` is called or the clock stops.
 
-    Standalone mode (`clock=None`), used by the bench tools (fill tubes,
-    digital/analog tests): the protocol is simply run on the board until
-    `stop()`; those protocols know nothing about the clock.
+    Standalone mode (`clock=None`), used by the bench tools: the protocol is
+    simply run on the board until `stop()`, without a shared recording clock.
 
     The board is always closed when the thread ends. Qt's built-in
     `finished` signal marks the end of the run.
