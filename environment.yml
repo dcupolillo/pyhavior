@@ -12,6 +12,5 @@ dependencies:
   - pip:
       - imageio
       - imageio-ffmpeg
-      - keyboard
       - pyqt5
       - pyqt5-tools
