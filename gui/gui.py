@@ -72,6 +72,7 @@ class Main(QMainWindow):
         """
         # Also closes the session summary window left open after a session
         self.record_frame.shutdown()
+        self.settings_frame.shutdown()
         event.accept()
 
 

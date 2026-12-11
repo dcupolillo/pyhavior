@@ -36,9 +36,9 @@ class FillTubes:
         while self.running:
 
             if keyboard.is_pressed(self.keys.pump_on):
-                self.ser.write(self.messages.pump_on)
+                self.ser.write(self.messages.on('pump'))
                 time.sleep(0.01)
-                self.ser.write(self.messages.pump_off)
+                self.ser.write(self.messages.off('pump'))
 
             time.sleep(0.01)  # Sleep to reduce CPU usage
 

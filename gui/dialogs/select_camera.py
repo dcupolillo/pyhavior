@@ -1,7 +1,6 @@
 """ Created on October 3, 2025
     @author: dcupolillo """
 
-import cv2
 from typing import Optional
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
@@ -14,14 +13,19 @@ class SelectCameraDialog(QDialog):
     """Dialog window to select camera device for video recording.
     
     Appears when clicking 'Select Camera' button in Main window.
+    The camera list comes from a scan done in the background (see
+    SettingsFrame), so the dialog opens instantly. Pass `cameras=None`
+    while a scan is still running and call `set_cameras` when it ends.
     """
 
     camera_selected = pyqtSignal(int)
     camera_disabled = pyqtSignal()  # "No camera" was chosen
+    rescan_requested = pyqtSignal()
 
     NO_CAMERA_LABEL = 'No camera (no video)'
+    SCANNING_LABEL = 'Scanning for cameras...'
 
-    def __init__(self) -> None:
+    def __init__(self, cameras: Optional[list] = None) -> None:
         super().__init__()
 
         self.setWindowTitle('Camera Selection')
@@ -31,9 +35,11 @@ class SelectCameraDialog(QDialog):
         self.layout.addWidget(QLabel('Camera Device:'), 0, 0)
 
         self.camera_combo = QComboBox()
-        self.populate_cameras()
-
         self.layout.addWidget(self.camera_combo, 0, 1, 1, 2)
+
+        self.rescan_button = QPushButton('Rescan')
+        self.rescan_button.clicked.connect(self.request_rescan)
+        self.layout.addWidget(self.rescan_button, 1, 0)
 
         self.ok_button = QPushButton('Ok')
         self.ok_button.clicked.connect(self.get_camera_device)
@@ -43,51 +49,47 @@ class SelectCameraDialog(QDialog):
         self.cancel_button.clicked.connect(self.accept)
         self.layout.addWidget(self.cancel_button, 1, 2)
 
-    def populate_cameras(self) -> None:
-        """Scan for available camera devices."""
+        if cameras is None:
+            self.show_scanning()
+        else:
+            self.set_cameras(cameras)
+
+    def show_scanning(self) -> None:
+        """Placeholder state while a background scan is running."""
         self.camera_combo.clear()
-        
-        # Test camera indices 0-5 (covers most systems)
-        available_cameras = []
-        
-        for i in range(6):
-            cap = cv2.VideoCapture(i)
-            
-            if cap.isOpened():
-                # Try to read a frame to verify camera works
-                ret, frame = cap.read()
-                if ret and frame is not None:
-                    # Get camera info if available
-                    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-                    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-                    fps = cap.get(cv2.CAP_PROP_FPS)
-                    
-                    # Simple camera naming with index
-                    camera_info = f"Camera {i} ({width}x{height}"
-                    if fps > 0:
-                        camera_info += f" @ {fps:.0f}fps"
-                    camera_info += ")"
-                    
-                    available_cameras.append((i, camera_info))
-                
-                cap.release()
-        
-        if not available_cameras:
+        self.camera_combo.addItem(self.SCANNING_LABEL, None)
+        self.camera_combo.setEnabled(False)
+        self.ok_button.setEnabled(False)
+        self.rescan_button.setEnabled(False)
+
+    def request_rescan(self) -> None:
+        self.show_scanning()
+        self.rescan_requested.emit()
+
+    def set_cameras(self, cameras: list) -> None:
+        """Fill the combo with `(index, label)` pairs from a finished scan."""
+        self.camera_combo.clear()
+
+        if not cameras:
             print("No cameras found")
         else:
-            for cam_index, cam_info in available_cameras:
+            for cam_index, cam_info in cameras:
                 self.camera_combo.addItem(cam_info, cam_index)
 
             # Default to Camera 0 (first camera found)
-            for i, (cam_index, cam_info) in enumerate(available_cameras):
+            for i, (cam_index, cam_info) in enumerate(cameras):
                 if cam_index == 0:
                     self.camera_combo.setCurrentIndex(i)
                     break
 
         # Always available: the session can run without video
         self.camera_combo.addItem(self.NO_CAMERA_LABEL, None)
-        if not available_cameras:
+        if not cameras:
             self.camera_combo.setCurrentIndex(0)
+
+        self.camera_combo.setEnabled(True)
+        self.ok_button.setEnabled(True)
+        self.rescan_button.setEnabled(True)
 
     def get_selected_camera_index(self) -> Optional[int]:
         """Camera index of the selected entry, or None for "No camera"."""

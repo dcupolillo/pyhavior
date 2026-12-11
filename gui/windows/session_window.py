@@ -190,8 +190,8 @@ class SessionWindow(QWidget):
 
         if self._phase == 'running':
             upcoming = [
-                event[0] for event in self.protocol.sequence
-                if event[0] > elapsed]
+                event.time for event in self.protocol.sequence
+                if event.time > elapsed]
             self.next_label.setText(
                 format_time(min(upcoming)) if upcoming else 'none')
 

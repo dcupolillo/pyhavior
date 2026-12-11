@@ -14,30 +14,19 @@
   "devices_used": ["green_led", "tone", "shock"],
   "sequence": [
     {"time": 10.0,  "device": "green_led", "action": "ON",  "description": "RECORDING TTL ON"},
-    
 
-    {"time": 40.0,  "device": "tone", "action": "ON",  "description": "TONE 1 ON"},
-    {"time": 45.0,  "device": "tone", "action": "OFF", "description": "TONE 1 OFF"},
-    {"time": 65.0,  "device": "tone", "action": "ON",  "description": "TONE 2 ON"},
-    {"time": 70.0,  "device": "tone", "action": "OFF", "description": "TONE 2 OFF"},
-    {"time": 90.0,  "device": "tone", "action": "ON",  "description": "TONE 3 ON"},
-    {"time": 95.0,  "device": "tone", "action": "OFF", "description": "TONE 3 OFF"},
-    {"time": 115.0, "device": "tone", "action": "ON",  "description": "TONE 4 ON"},
-    {"time": 120.0, "device": "tone", "action": "OFF", "description": "TONE 4 OFF"},
-    {"time": 140.0, "device": "tone", "action": "ON",  "description": "TONE 5 ON"},
-    {"time": 145.0, "device": "tone", "action": "OFF", "description": "TONE 5 OFF"},
+    {"time": 40.0,  "device": "tone", "duration": 5, "description": "TONE 1"},
+    {"time": 65.0,  "device": "tone", "duration": 5, "description": "TONE 2"},
+    {"time": 90.0,  "device": "tone", "duration": 5, "description": "TONE 3"},
+    {"time": 115.0, "device": "tone", "duration": 5, "description": "TONE 4"},
+    {"time": 140.0, "device": "tone", "duration": 5, "description": "TONE 5"},
 
-    {"time": 180.0, "device": "shock", "action": "ON",  "description": "SHOCK 1 ON"},
-    {"time": 181.0, "device": "shock", "action": "OFF", "description": "SHOCK 1 OFF"},
-    {"time": 205.0, "device": "shock", "action": "ON",  "description": "SHOCK 2 ON"},
-    {"time": 206.0, "device": "shock", "action": "OFF", "description": "SHOCK 2 OFF"},
-    {"time": 230.0, "device": "shock", "action": "ON",  "description": "SHOCK 3 ON"},
-    {"time": 231.0, "device": "shock", "action": "OFF", "description": "SHOCK 3 OFF"},
-    {"time": 255.0, "device": "shock", "action": "ON",  "description": "SHOCK 4 ON"},
-    {"time": 256.0, "device": "shock", "action": "OFF", "description": "SHOCK 4 OFF"},
-    {"time": 280.0, "device": "shock", "action": "ON",  "description": "SHOCK 5 ON"},
-    {"time": 281.0, "device": "shock", "action": "OFF", "description": "SHOCK 5 OFF"},
+    {"time": 180.0, "device": "shock", "duration": 1, "description": "SHOCK 1"},
+    {"time": 205.0, "device": "shock", "duration": 1, "description": "SHOCK 2"},
+    {"time": 230.0, "device": "shock", "duration": 1, "description": "SHOCK 3"},
+    {"time": 255.0, "device": "shock", "duration": 1, "description": "SHOCK 4"},
+    {"time": 280.0, "device": "shock", "duration": 1, "description": "SHOCK 5"},
 
-    {"time": 282.0,  "device": "green_led", "action": "OFF", "description": "RECORDING TTL OFF"}
+    {"time": 282.0, "device": "green_led", "action": "OFF", "description": "RECORDING TTL OFF"}
   ]
 }

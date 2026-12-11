@@ -14,6 +14,34 @@ class CameraError(RuntimeError):
     """Raised when the camera or its writer cannot be set up."""
 
 
+def scan_cameras(max_index: int = 6) -> list:
+    """
+    Probe device indices [0, max_index) and return `(index, label)` pairs
+    for the ones that deliver a frame. Slow: run it off the GUI thread.
+
+    Uses the default backend, like `Camera.open`, so indices match.
+    """
+    cameras = []
+    for i in range(max_index):
+        cap = cv2.VideoCapture(i)
+        try:
+            if not cap.isOpened():
+                continue
+            ret, frame = cap.read()
+            if not ret or frame is None:
+                continue
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            label = f"Camera {i} ({width}x{height}"
+            if fps > 0:
+                label += f" @ {fps:.0f}fps"
+            cameras.append((i, label + ")"))
+        finally:
+            cap.release()
+    return cameras
+
+
 @dataclass(frozen=True)
 class Frame:
     index: int  # index among successfully grabbed frames

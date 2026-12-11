@@ -1,11 +1,13 @@
 // ============================================================================
-//                      Arduino Mega 2560 Serial Controller
+//                         Arduino Serial Controller
 // ============================================================================
 
-// Generic, pin-addressed serial controller for the Arduino Mega 2560.
-// Arduino Mega 2560 has 54 digital pins (2-53) and 16 analog pins (A0-A15).
+// Generic, pin-addressed serial controller for AVR Arduino boards
+// (Mega 2560, Uno, Nano, ...). The board's own core defines how many pins it
+// has and which are analog, so the same sketch runs on all of them.
 // The sketch is device-agnostic (pump, shocker, LEDs, ...).
-// Pin configuration is governed upstream by the Python controller.
+// Pin configuration, and which pins exist on the selected board, is governed
+// upstream by the Python controller.
 
 // ____________________________________________________________________
 // Command format and description
@@ -25,9 +27,10 @@
 //   Q p              stop whatever pin p is doing and set it inactive
 //   L p 0|1          set pin p polarity (1 = active-low)
 //   D p ms           default hard-stop for pin p (0 = none)
-//   A p thr dir      watch analog pin p (54-69 = A0-A15); dir=1 -> active when
-//                    reading < thr, dir=0 -> active when reading > thr;
-//                    thr=0 disables the watch
+//   A p thr dir      watch analog input p, given by its pin number (e.g. 54-69
+//                    for A0-A15 on a Mega, 14-19 for A0-A5 on an Uno);
+//                    dir=1 -> active when reading < thr, dir=0 -> active when
+//                    reading > thr; thr=0 disables the watch
 //   V 0|1            verbose: reply "OK" to every accepted command (default 0)
 //   R                stop all outputs and clear all sensor watches
 //                    (polarity and default hard-stops are kept)
@@ -43,12 +46,12 @@
 
 const unsigned long BAUD = 9600;
 
-const uint8_t FIRST_PIN = 2;               // 0/1 are the USB serial lines
-const uint8_t LAST_PIN = 53;               // digital pins; 54-69 are A0-A15
+const uint8_t FIRST_PIN = 2;                         // 0/1 are the USB serial lines
+const uint8_t LAST_PIN = NUM_DIGITAL_PINS - 1;       // includes the analog inputs
 
-const uint8_t N_PINS = LAST_PIN + 1;
+const uint8_t N_PINS = NUM_DIGITAL_PINS;
 
-const uint8_t N_ANALOG = 16;
+const uint8_t N_ANALOG = NUM_ANALOG_INPUTS;
 const uint8_t BUF_LEN = 40;
 
 const unsigned long EVENT_INTERVAL_MS = 500;   // minimal time between "active" events per sensor
@@ -108,7 +111,14 @@ uint8_t buf_len = 0;
 // claim(), stopPin(), arm(), resetAll()
 
 bool validOut(long p) { return p >= FIRST_PIN && p <= LAST_PIN; }
-bool validAnalog(long p) { return p >= A0 && p < A0 + N_ANALOG; }
+
+// Index (0 = A0) of the analog input with pin number p, or -1 if p is not one.
+int8_t analogIndex(long p) {
+  for (uint8_t i = 0; i < N_ANALOG; i++) {
+    if (analogInputToDigitalPin(i) == p) return i;
+  }
+  return -1;
+}
 
 uint8_t activeLevel(uint8_t p) { return outs[p].active_low ? LOW : HIGH; }
 uint8_t inactiveLevel(uint8_t p) { return outs[p].active_low ? HIGH : LOW; }
@@ -194,8 +204,9 @@ bool handle(char* line) {
     case 'A': 
     // Configure an analog watch
     {
-      if (n < 3 || !validAnalog(a[0])) return false;
-      Watch& w = watches[a[0] - A0];
+      int8_t ai = (n < 3) ? -1 : analogIndex(a[0]);
+      if (ai < 0) return false;
+      Watch& w = watches[ai];
       w = Watch();
       w.enabled = a[1] > 0;
       w.threshold = a[1];
@@ -312,19 +323,21 @@ void pollSensors() {
     Watch& w = watches[i];
     if (!w.enabled) continue;
 
-    int v = analogRead(A0 + i);
+    // analogRead() takes the analog index as well as the pin number, which
+    // also works where the analog pins are not consecutive
+    int v = analogRead(i);
     bool active = w.below ? (v < w.threshold) : (v > w.threshold);
 
     if (active && !w.active && now - w.last_active > EVENT_INTERVAL_MS) {
       w.active = true;
       w.last_active = now;
       Serial.print(F("E "));
-      Serial.print(A0 + i);
+      Serial.print(analogInputToDigitalPin(i));
       Serial.println(F(" 1"));
     } else if (!active && w.active) {
       w.active = false;
       Serial.print(F("E "));
-      Serial.print(A0 + i);
+      Serial.print(analogInputToDigitalPin(i));
       Serial.println(F(" 0"));
     }
   }

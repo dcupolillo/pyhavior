@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "board": "mega2560",
+  "pins": {
+    "3": {"label": "speaker"},
+    "7": {"label": "shocker", "active_low": true, "default_timeout_ms": 2000}
+  },
+  "devices": {
+    "tone": {"pin": 3, "mode": "tone", "freq": 3000},
+    "shock": {"pin": 7, "mode": "digital"}
+  }
+}

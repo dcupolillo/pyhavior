@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "board": "mega2560",
+  "pins": {
+    "3": {"label": "speaker"},
+    "5": {"label": "pump", "default_timeout_ms": 2000},
+    "7": {"label": "shocker", "active_low": true, "default_timeout_ms": 2000},
+    "8": {"label": "buzzer"},
+    "10": {"label": "red_led"},
+    "11": {"label": "green_led"},
+    "58": {"label": "left", "watch": {"threshold": 100, "active_below": true}},
+    "59": {"label": "right", "watch": {"threshold": 100, "active_below": true}},
+    "60": {"label": "nose", "watch": {"threshold": 500, "active_below": true}}
+  },
+  "devices": {
+    "tone": {"pin": 3, "mode": "tone", "freq": 3000},
+    "white_noise": {"pin": 3, "mode": "noise", "range": [600, 1000]},
+    "buzzer": {"pin": 8, "mode": "tone", "freq": 4000},
+    "pump": {"pin": 5, "mode": "digital"},
+    "shock": {"pin": 7, "mode": "digital"},
+    "red_led": {"pin": 10, "mode": "digital"},
+    "green_led": {"pin": 11, "mode": "digital"}
+  }
+}

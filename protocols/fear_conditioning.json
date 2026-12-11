@@ -14,125 +14,15 @@
     "shock"
   ],
   "sequence": [
-    {
-      "time": 60.0,
-      "device": "tone",
-      "action": "ON",
-      "description": "TONE 1 ON"
-    },
-    {
-      "time": 69.0,
-      "device": "shock",
-      "action": "ON",
-      "description": "SHOCK 1 ON"
-    },
-    {
-      "time": 70.0,
-      "device": "shock",
-      "action": "OFF",
-      "description": "SHOCK 1 OFF"
-    },
-    {
-      "time": 70.0,
-      "device": "tone",
-      "action": "OFF",
-      "description": "TONE 1 OFF"
-    },
-    {
-      "time": 108.0,
-      "device": "tone",
-      "action": "ON",
-      "description": "TONE 2 ON"
-    },
-    {
-      "time": 117.0,
-      "device": "shock",
-      "action": "ON",
-      "description": "SHOCK 2 ON"
-    },
-    {
-      "time": 118.0,
-      "device": "shock",
-      "action": "OFF",
-      "description": "SHOCK 2 OFF"
-    },
-    {
-      "time": 118.0,
-      "device": "tone",
-      "action": "OFF",
-      "description": "TONE 2 OFF"
-    },
-    {
-      "time": 156.0,
-      "device": "tone",
-      "action": "ON",
-      "description": "TONE 3 ON"
-    },
-    {
-      "time": 165.0,
-      "device": "shock",
-      "action": "ON",
-      "description": "SHOCK 3 ON"
-    },
-    {
-      "time": 166.0,
-      "device": "shock",
-      "action": "OFF",
-      "description": "SHOCK 3 OFF"
-    },
-    {
-      "time": 166.0,
-      "device": "tone",
-      "action": "OFF",
-      "description": "TONE 3 OFF"
-    },
-    {
-      "time": 204.0,
-      "device": "tone",
-      "action": "ON",
-      "description": "TONE 4 ON"
-    },
-    {
-      "time": 213.0,
-      "device": "shock",
-      "action": "ON",
-      "description": "SHOCK 4 ON"
-    },
-    {
-      "time": 214.0,
-      "device": "shock",
-      "action": "OFF",
-      "description": "SHOCK 4 OFF"
-    },
-    {
-      "time": 214.0,
-      "device": "tone",
-      "action": "OFF",
-      "description": "TONE 4 OFF"
-    },
-    {
-      "time": 252.0,
-      "device": "tone",
-      "action": "ON",
-      "description": "TONE 5 ON"
-    },
-    {
-      "time": 261.0,
-      "device": "shock",
-      "action": "ON",
-      "description": "SHOCK 5 ON"
-    },
-    {
-      "time": 262.0,
-      "device": "shock",
-      "action": "OFF",
-      "description": "SHOCK 5 OFF"
-    },
-    {
-      "time": 262.0,
-      "device": "tone",
-      "action": "OFF",
-      "description": "TONE 5 OFF"
-    }
+    {"time": 60.0,  "device": "tone",  "duration": 10, "description": "TONE 1"},
+    {"time": 69.0,  "device": "shock", "duration": 1,  "description": "SHOCK 1"},
+    {"time": 108.0, "device": "tone",  "duration": 10, "description": "TONE 2"},
+    {"time": 117.0, "device": "shock", "duration": 1,  "description": "SHOCK 2"},
+    {"time": 156.0, "device": "tone",  "duration": 10, "description": "TONE 3"},
+    {"time": 165.0, "device": "shock", "duration": 1,  "description": "SHOCK 3"},
+    {"time": 204.0, "device": "tone",  "duration": 10, "description": "TONE 4"},
+    {"time": 213.0, "device": "shock", "duration": 1,  "description": "SHOCK 4"},
+    {"time": 252.0, "device": "tone",  "duration": 10, "description": "TONE 5"},
+    {"time": 261.0, "device": "shock", "duration": 1,  "description": "SHOCK 5"}
   ]
 }

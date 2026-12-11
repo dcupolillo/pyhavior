@@ -1,14 +1,10 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
-
 import serial.tools.list_ports
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QDialog, QGridLayout, QLabel, QPushButton, QComboBox
 )
 from PyQt5.QtCore import pyqtSignal
-
-from pyhavior.core.arduino import ArduinoBoard
+from pyhavior.core.boards import get_board_name
 
 
 class EnterCOMDialog(QDialog):
@@ -43,7 +39,7 @@ class EnterCOMDialog(QDialog):
         default_index = 0
 
         for i, port in enumerate(serial.tools.list_ports.comports()):
-            board_name = ArduinoBoard.get_board_name(port)
+            board_name = get_board_name(port)
             self.com.addItem(f"{port.device} - {board_name}", port.device)
 
             if "Arduino" in board_name:

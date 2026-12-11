@@ -2,10 +2,10 @@ import numpy as np
 import cv2
 import time
 from pathlib import Path
-from typing import Optional
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 from pyhavior.core.arduino import ArduinoBoard
-from pyhavior.core.camera import Camera, CameraPreview, CameraError
+from pyhavior.core.camera import (
+    Camera, CameraPreview, CameraError, scan_cameras)
 from pyhavior.core.clock import SessionClock
 try:
     if hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
@@ -13,8 +13,33 @@ try:
 except Exception:
     pass
 
-class VideoThread(QThread):
 
+class CameraScanThread(QThread):
+    """
+    Thread that looks for available cameras without blocking the GUI.
+
+    Emits:
+        scan_finished (list): `(index, label)` pairs of the cameras found.
+    """
+    scan_finished = pyqtSignal(list)
+
+    def run(self) -> None:
+        try:
+            cameras = scan_cameras()
+        except Exception as e:
+            print(f"Camera scan failed: {e}")
+            cameras = []
+        self.scan_finished.emit(cameras)
+
+
+class VideoThread(QThread):
+    """
+    Thread for capturing video frames from a camera device.
+
+    Emits:
+        frame_captured (np.ndarray): Emitted when a new frame is captured.
+        error_occurred (str): Emitted when an error occurs during video capture.
+    """
     frame_captured = pyqtSignal(np.ndarray)
     error_occurred = pyqtSignal(str)
 
@@ -68,7 +93,6 @@ class VideoThread(QThread):
 
 
 class RecordingVideoThread(QThread):
-    
     """
     Records a `Camera` on the shared session clock.
 
@@ -98,7 +122,12 @@ class RecordingVideoThread(QThread):
         self.running = False
 
     def run(self) -> None:
-
+        """
+        Main thread loop for recording video.
+        Opens the camera, waits for the session clock to start,
+        records frames until the clock stops or recording is stopped,
+        and ensures cleanup.
+        """
         # Set higher thread priority for stable video recording
         # once thread is running, safe to set priority
         self.setPriority(QThread.HighPriority)
@@ -127,6 +156,11 @@ class RecordingVideoThread(QThread):
             self.recording_finished.emit()
 
     def _record_loop(self) -> None:
+        """
+        Internal loop for capturing frames from the camera.
+        Emits `frame_recorded` for every third frame and `first_frame` for the first frame.
+        Maintains consistent timing based on the camera's FPS.
+        """
 
         frame_time = 1.0 / self.camera.fps
         first = True
@@ -198,7 +232,7 @@ class SerialThread(QThread):
             self,
             board: ArduinoBoard,
             protocol,
-            clock: Optional[SessionClock] = None
+            clock: SessionClock | None = None
     ) -> None:
 
         super().__init__()
@@ -207,7 +241,12 @@ class SerialThread(QThread):
         self.clock = clock
 
     def run(self):
-
+        """
+        Main thread loop for running the protocol on the Arduino board.
+        Opens the board, configures it if necessary, and runs the protocol.
+        Emits `ready` when the board is ready and `error_occurred` if any error happens.
+        Ensures the board is closed at the end.
+        """
         try:
             self.board.open()
         except Exception as e:
@@ -215,6 +254,15 @@ class SerialThread(QThread):
             return
 
         try:
+            messages = getattr(self.protocol, 'messages', None)
+            if messages is not None:
+                try:
+                    self.board.configure(messages)
+                except Exception as e:
+                    self.error_occurred.emit(
+                        f"Cannot configure Arduino board: {e}")
+                    return
+
             self.ready.emit()
             if self.clock is None:
                 self.protocol.run(self.board)
@@ -223,7 +271,8 @@ class SerialThread(QThread):
         except Exception as e:
             self.error_occurred.emit(str(e))
         finally:
-            # The runner does not close the connection itself
+            # The runner does not close the connection itself; closing also
+            # stops every output on the board
             self.board.close()
 
     def stop(self):

@@ -41,4 +41,4 @@ pyhavior = "."
 "pyhavior.gui.windows" = "gui/windows"
 
 [tool.setuptools.package-data]
-pyhavior = ["protocols/*.json"]
+pyhavior = ["protocols/*.json", "configurations/*.json"]

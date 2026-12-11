@@ -34,34 +34,34 @@ class TestDigitalOutput:
         while self.running:
 
             if keyboard.is_pressed(self.keys.tone_on):
-                self.ser.write(self.messages.tone_on)
+                self.ser.write(self.messages.on('tone'))
 
             if keyboard.is_pressed(self.keys.tone_off):
-                self.ser.write(self.messages.tone_off)
+                self.ser.write(self.messages.off('tone'))
 
             if keyboard.is_pressed(self.keys.buzzer_on):
-                self.ser.write(self.messages.buzzer_on)
+                self.ser.write(self.messages.on('buzzer'))
 
             if keyboard.is_pressed(self.keys.buzzer_off):
-                self.ser.write(self.messages.buzzer_off)
+                self.ser.write(self.messages.off('buzzer'))
 
             if keyboard.is_pressed(self.keys.whitenoise_on):
-                self.ser.write(self.messages.white_noise_on)
+                self.ser.write(self.messages.on('white_noise'))
 
             if keyboard.is_pressed(self.keys.whitenoise_off):
-                self.ser.write(self.messages.white_noise_off)
+                self.ser.write(self.messages.off('white_noise'))
 
             if keyboard.is_pressed(self.keys.pump_on):
-                self.ser.write(self.messages.pump_on)
+                self.ser.write(self.messages.on('pump'))
 
             if keyboard.is_pressed(self.keys.pump_off):
-                self.ser.write(self.messages.pump_off)
+                self.ser.write(self.messages.off('pump'))
 
             if keyboard.is_pressed(self.keys.shock_on):
-                self.ser.write(self.messages.shock_on)
+                self.ser.write(self.messages.on('shock'))
 
             if keyboard.is_pressed(self.keys.shock_off):
-                self.ser.write(self.messages.shock_off)
+                self.ser.write(self.messages.off('shock'))
         
         if self.ser and getattr(self.ser, 'is_open', False):
             try:

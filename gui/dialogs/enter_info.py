@@ -1,6 +1,3 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
-
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QDialog, QGridLayout, QLabel, QLineEdit, QPushButton, 

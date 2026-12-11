@@ -6,7 +6,7 @@ Created on Tue Nov 28 14:31:05 2023
 
 import time
 from serial import Serial
-from pyhavior.core.serial_messages import SensorStateDecoder
+from pyhavior.core.serial_messages import SensorStateDecoder, SerialMessages
 
 
 class TestAnalog:
@@ -18,7 +18,8 @@ class TestAnalog:
 
     def __init__(self) -> None:
         
-        self.states = SensorStateDecoder()
+        self.messages = SerialMessages()  # arms the sensor watches
+        self.states = SensorStateDecoder(self.messages.config)
         self.running = False
         self.ser = None
 
