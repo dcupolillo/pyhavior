@@ -167,6 +167,7 @@ class HardwareConfig:
     board: str = 'generic'
     pins: dict = field(default_factory=dict)      # {pin: PinConfig}
     devices: dict = field(default_factory=dict)   # {name: DevicePreset}
+    source_path: str | None = field(default=None, compare=False)  # imported preset
 
     @staticmethod
     def default_path() -> Path:
@@ -225,11 +226,14 @@ class HardwareConfig:
                 d['value'] = dev.value
             devices[name] = d
 
-        return {
+        data = {
             'version': CONFIG_VERSION,
             'board': self.board,
             'pins': pins,
             'devices': devices}
+        if self.source_path is not None:
+            data['source_path'] = self.source_path
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> 'HardwareConfig':
@@ -246,7 +250,9 @@ class HardwareConfig:
         HardwareConfig
             The constructed hardware configuration object.
         """
-        _check_keys(data, {'version', 'board', 'pins', 'devices'}, 'hardware config')
+        _check_keys(
+            data, {'version', 'board', 'pins', 'devices', 'source_path'},
+            'hardware config')
         version = data.get('version', CONFIG_VERSION)
         if version != CONFIG_VERSION:
             raise HardwareConfigError(
@@ -256,8 +262,17 @@ class HardwareConfig:
         if not isinstance(board, str):
             raise HardwareConfigError(f"'board' must be a string, got {board!r}")
 
+        source_path = data.get('source_path')
+        if source_path is not None and not isinstance(source_path, str):
+            raise HardwareConfigError("'source_path' must be a string")
+
+        pin_data = data.get('pins') or {}
+        device_data = data.get('devices') or {}
+        if not isinstance(pin_data, dict) or not isinstance(device_data, dict):
+            raise HardwareConfigError("'pins' and 'devices' must be objects")
+
         pins = {}
-        for key, raw in (data.get('pins') or {}).items():
+        for key, raw in pin_data.items():
             pin = _pin_number(key, 'Key in "pins"')
             what = f"pin {pin}"
             _check_keys(raw, _PIN_KEYS, what)
@@ -279,7 +294,7 @@ class HardwareConfig:
                 watch=watch)
 
         devices = {}
-        for name, raw in (data.get('devices') or {}).items():
+        for name, raw in device_data.items():
             what = f"device '{name}'"
             _check_keys(raw, _DEVICE_KEYS, what)
             if 'pin' not in raw:
@@ -300,7 +315,7 @@ class HardwareConfig:
                 value=(None if raw.get('value') is None
                        else _int(raw['value'], f"{what} value")))
 
-        return cls(board=board, pins=pins, devices=devices)
+        return cls(board=board, pins=pins, devices=devices, source_path=source_path)
 
     @classmethod
     def load(cls, path=None) -> 'HardwareConfig':
@@ -316,7 +331,7 @@ class HardwareConfig:
         try:
             with open(path, 'r') as f:
                 data = json.load(f)
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeError) as e:
             raise HardwareConfigError(f"Invalid JSON in {path}: {e}") from None
         return cls.from_dict(data)
 
