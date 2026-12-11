@@ -16,7 +16,7 @@ class EnterCOMDialog(QDialog):
     com_port = pyqtSignal(str)
     arduino_disabled = pyqtSignal()  # "No Arduino (dry run)" was chosen
 
-    NO_ARDUINO_LABEL = 'None'
+    NO_ARDUINO_LABEL = 'No Arduino (dry run)'
 
     def __init__(self, allow_none: bool = False) -> None:
         """
@@ -36,33 +36,38 @@ class EnterCOMDialog(QDialog):
 
         self.com = QComboBox()
 
-        default_index = 0
-
-        for i, port in enumerate(serial.tools.list_ports.comports()):
+        try:
+            ports = serial.tools.list_ports.comports()
+        except OSError as exc:
+            ports = []
+            self.layout.addWidget(QLabel(f'Could not list serial ports: {exc}'), 2, 0, 1, 3)
+        for port in ports:
             board_name = get_board_name(port)
             self.com.addItem(f"{port.device} - {board_name}", port.device)
-
-            if "Arduino" in board_name:
-                default_index = i
 
         if allow_none:
             self.com.addItem(self.NO_ARDUINO_LABEL, None)
 
-        self.com.setCurrentIndex(default_index)
+        self.com.setPlaceholderText('Select COM port')
+        self.com.setCurrentIndex(-1)
 
         self.layout.addWidget(self.com, 0, 1, 1, 2)
 
         self.ok_button = QPushButton('Ok')
         self.ok_button.clicked.connect(self.getcom_port)
-        self.ok_button.setEnabled(self.com.count() > 0)
+        self.ok_button.setEnabled(False)
+        self.com.currentIndexChanged.connect(
+            lambda index: self.ok_button.setEnabled(index >= 0))
         self.layout.addWidget(self.ok_button, 1, 1)
 
         self.cancel_button = QPushButton('Cancel')
-        self.cancel_button.clicked.connect(self.accept)
+        self.cancel_button.clicked.connect(self.reject)
         self.layout.addWidget(self.cancel_button, 1, 2, 1, 1)
 
     def getcom_port(self) -> None:
         """Get selected COM port and emit signal."""
+        if self.com.currentIndex() < 0:
+            return
         selected_port = self.com.currentData()
         if selected_port is None:
             self.arduino_disabled.emit()
