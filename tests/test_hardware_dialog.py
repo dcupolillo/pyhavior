@@ -2,11 +2,12 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 try:
-    from PyQt5.QtWidgets import QApplication
+    from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox
     from pyhavior.core.hardware import HardwareConfig
     from pyhavior.gui.dialogs.hardware_config import HardwareConfigDialog
     from tests.helpers import default_config
@@ -58,12 +59,14 @@ class HardwareConfigDialogTests(unittest.TestCase):
 
         # A PWM device on a pin without PWM
         row = self.device_row(dialog, 'pump')
+        dialog._pin_rows[22].use.setChecked(True)
         row.mode.setCurrentIndex(row.mode.findData('pwm'))
         row.pin.setCurrentIndex(row.pin.findData(22))
         self.assertTrue(any('PWM' in p for p in dialog.problems()))
         self.assertFalse(dialog.save_button.isEnabled())
         self.assertIn('PWM', dialog.problems_label.text())
 
+        dialog._pin_rows[44].use.setChecked(True)
         row.pin.setCurrentIndex(row.pin.findData(44))
         self.assertEqual(dialog.problems(), [])
         self.assertTrue(dialog.save_button.isEnabled())
@@ -92,6 +95,37 @@ class HardwareConfigDialogTests(unittest.TestCase):
         watch = dialog.config().pins[60].watch
         self.assertEqual((watch.threshold, watch.active_below), (450, False))
 
+    def test_device_visibility_follows_pin_use(self):
+        config = default_config()
+        del config.pins[3]
+        dialog = self.make(config)
+        tone = self.device_row(dialog, 'tone')
+        speaker_rows = [
+            dialog._device_rows.index(self.device_row(dialog, name))
+            for name in ('tone', 'white_noise')]
+        pump_row = dialog._device_rows.index(self.device_row(dialog, 'pump'))
+        speaker = dialog._pin_rows[3]
+
+        for index in speaker_rows:
+            self.assertTrue(dialog.device_table.isRowHidden(index))
+        self.assertFalse(dialog.device_table.isRowHidden(pump_row))
+
+        speaker.use.setChecked(True)
+        for index in speaker_rows:
+            self.assertFalse(dialog.device_table.isRowHidden(index))
+        tone.freq.setValue(4200)
+
+        speaker.use.setChecked(False)
+        for index in speaker_rows:
+            self.assertTrue(dialog.device_table.isRowHidden(index))
+        self.assertNotIn('tone', dialog.config().devices)
+        self.assertNotIn('white_noise', dialog.config().devices)
+
+        speaker.use.setChecked(True)
+        for index in speaker_rows:
+            self.assertFalse(dialog.device_table.isRowHidden(index))
+        self.assertEqual(tone.freq.value(), 4200)
+
     def test_device_names_are_checked(self):
         dialog = self.make()
         dialog._add_device()
@@ -109,23 +143,86 @@ class HardwareConfigDialogTests(unittest.TestCase):
         dialog._remove_device(dialog._device_rows[-1])
         self.assertNotIn('spare', dialog.config().devices)
 
-    def test_invalid_config_stays_visible_instead_of_being_lost(self):
+    def test_add_device_starts_on_a_checked_output_pin(self):
+        dialog = self.make(HardwareConfig(board='mega2560'))
+        self.assertFalse(dialog.add_device_button.isEnabled())
+
+        dialog._pin_rows[7].use.setChecked(True)
+        self.assertTrue(dialog.add_device_button.isEnabled())
+        dialog.add_device_button.click()
+
+        self.assertEqual(dialog._device_rows[0].pin.currentData(), 7)
+        self.assertFalse(dialog.device_table.isRowHidden(0))
+
+    def test_device_missing_from_board_is_omitted(self):
         config = default_config()
         config.devices['pump'].pin = 99                      # not a Mega pin
         dialog = self.make(config)
-        self.assertEqual(dialog.config().devices['pump'].pin, 99)
-        self.assertTrue(dialog.problems())
+        pump_row = dialog._device_rows.index(self.device_row(dialog, 'pump'))
+        self.assertTrue(dialog.device_table.isRowHidden(pump_row))
+        self.assertNotIn('pump', dialog.config().devices)
+        self.assertEqual(dialog.problems(), [])
 
-    def test_save_writes_the_session_file(self):
+    def test_open_export_and_apply_use_distinct_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            session_path = Path(tmp) / 'hardware.json'
+            source_path = Path(tmp) / 'preset.json'
+            export_path = Path(tmp) / 'copy.json'
+            preset = default_config()
+            preset.devices['tone'].freq = 4200
+            preset.save(source_path)
+
+            with patch.object(HardwareConfig, 'default_path',
+                              return_value=session_path):
+                dialog = HardwareConfigDialog()
+                self.addCleanup(dialog.deleteLater)
+                self.assertEqual(dialog.source_label.text(),
+                                 str(HardwareConfig.default_config_path()))
+                self.assertEqual(dialog.path_label.text(), str(session_path))
+
+                with patch.object(QFileDialog, 'getOpenFileName',
+                                  return_value=(str(source_path), '')):
+                    dialog.load_button.click()
+                self.assertEqual(dialog.source_label.text(), str(source_path))
+                self.assertEqual(dialog.path_label.text(), str(session_path))
+                self.assertFalse(session_path.exists())
+
+                self.device_row(dialog, 'tone').freq.setValue(4500)
+                dialog._pin_rows[7].use.setChecked(False)
+                with patch.object(QFileDialog, 'getSaveFileName',
+                                  return_value=(str(export_path), '')):
+                    dialog.save_as_button.click()
+                exported = HardwareConfig.load(export_path)
+                self.assertEqual(exported, dialog.config())
+                self.assertIsNone(exported.source_path)
+                self.assertNotIn(7, exported.pins)
+                self.assertNotIn('shock', exported.devices)
+                self.assertFalse(session_path.exists())
+
+                dialog.save_button.click()
+                applied = HardwareConfig.load(session_path)
+                self.assertEqual(applied, exported)
+                self.assertEqual(applied.source_path, str(source_path))
+                self.assertEqual(HardwareConfig.load(source_path), preset)
+                reopened = HardwareConfigDialog()
+                self.addCleanup(reopened.deleteLater)
+                self.assertEqual(reopened.source_label.text(),
+                                 str(source_path))
+                self.assertEqual(reopened.config(), dialog.config())
+
+    def test_export_cannot_overwrite_session_settings(self):
         dialog = self.make()
         with tempfile.TemporaryDirectory() as tmp:
             dialog._path = Path(tmp) / 'hardware.json'
+            config = default_config()
+            config.save(dialog._path)
             self.device_row(dialog, 'tone').freq.setValue(4200)
-            dialog.save_button.click()
-
-            saved = HardwareConfig.load(dialog._path)
-        self.assertEqual(saved.devices['tone'].freq, 4200)
-        self.assertEqual(saved, dialog.config())
+            with patch.object(QFileDialog, 'getSaveFileName',
+                              return_value=(str(dialog._path), '')), \
+                    patch.object(QMessageBox, 'warning') as warning:
+                dialog.save_as_button.click()
+            warning.assert_called_once()
+            self.assertEqual(HardwareConfig.load(dialog._path), config)
 
 
 if __name__ == '__main__':
