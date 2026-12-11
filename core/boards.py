@@ -101,3 +101,9 @@ def get_board_name(port) -> str:
     """Name of the board on a port if recognised, else the port description."""
     profile = suggest_profile(port)
     return profile.label if profile else port.description
+
+
+def detect_arduino_port(ports) -> str | None:
+    """Return the port name when exactly one connected board is recognised."""
+    matches = [port.device for port in ports if suggest_profile(port) is not None]
+    return matches[0] if len(matches) == 1 else None
