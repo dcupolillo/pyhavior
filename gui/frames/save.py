@@ -1,8 +1,7 @@
 """ Created on Mon Nov 27 15:39:53 2023
     @author: dcupolillo """
 
-from PyQt5 import QtCore
-from PyQt5.QtWidgets import QFrame, QGridLayout, QLabel, QLineEdit, QPushButton, QFileDialog
+from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QFileDialog
 from PyQt5.QtCore import pyqtSignal
 
 
@@ -14,27 +13,22 @@ class SaveFrame(QFrame):
     def __init__(self) -> None:
         super().__init__()
 
-        self.layout = QGridLayout()
-        self.setLayout(self.layout)
+        self.layout = QHBoxLayout(self)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(8)
 
         self.init_entries()
 
     def init_entries(self) -> None:
-        title = QLabel('Save to')
-        title.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
-        self.layout.addWidget(title, 0, 0, 1, 3)
-
-        save_label = QLabel('Dest. folder: ')
-        save_label.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        self.layout.addWidget(save_label, 1, 0, 1, 1)
-
+        save_label = QLabel('Output folder')
         self.folder = QLineEdit()
-        self.layout.addWidget(self.folder, 1, 1, 1, 1)
+        save_label.setBuddy(self.folder)
+        self.layout.addWidget(save_label)
+        self.layout.addWidget(self.folder, 1)
 
-        self.choose_button = QPushButton('Choose')
-        self.choose_button.setFixedSize(100, 30)
+        self.choose_button = QPushButton('Browse…')
         self.choose_button.clicked.connect(self.choose_folder)
-        self.layout.addWidget(self.choose_button, 1, 2, 1, 1)
+        self.layout.addWidget(self.choose_button)
 
     def choose_folder(self) -> None:
         folder_path = QFileDialog.getExistingDirectory(
