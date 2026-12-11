@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pyhavior.core.clock import SessionClock
+from pyhavior.core.hardware import HardwareConfig
 from pyhavior.core.serial_messages import MAX_LONG, SerialMessages
 
 
@@ -98,68 +99,47 @@ class ProtocolRunner:
         ------
         FileNotFoundError: If sequence file doesn't exist
         json.JSONDecodeError: If file is not valid JSON
-        KeyError: If required fields are missing
+        ProtocolError: If the protocol data or schedule is invalid
         """
         sequence_path = Path(file_path)
-        
         if not sequence_path.exists():
-            # Try relative to protocols directory
-            if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
-                # Running in PyInstaller bundle
-                protocols_dir = Path(sys._MEIPASS) / "protocols"
-            else:
-                # Running in normal Python environment
-                protocols_dir = Path(__file__).parent.parent / "protocols"
-                
-            sequence_path = protocols_dir / f"{file_path}.json"
-            
-            if not sequence_path.exists():
+            sequence_path = self.available_protocol_paths().get(str(file_path))
+            if sequence_path is None:
                 raise FileNotFoundError(f"Sequence file not found: {file_path}")
-        
+
+        with sequence_path.open(encoding='utf-8-sig') as file:
+            self.load_data(json.load(file))
+
+        for warning in self.warnings:
+            print(f"Warning: {warning}")
+        print(f"Loaded protocol: {self.protocol_name}")
+        print(f"Duration: {self.duration}s")
+        print(f"Sequence events: {len(self.sequence)}")
+
+    def load_data(self, data: dict) -> None:
+        """Validate and compile protocol data before it is saved or run."""
+        if not isinstance(data, dict):
+            raise ProtocolError("Protocol must be an object")
+
         try:
-            with open(sequence_path, 'r') as f:
-                self.protocol_data = json.load(f)
-            
-            # Extract protocol information
-            self.protocol_name = self.protocol_data.get('protocol_name', 'Unknown')
+            duration = float(data['duration'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise ProtocolError("'duration' must be a positive number") from None
+        if not math.isfinite(duration) or duration <= 0:
+            raise ProtocolError("'duration' must be a positive number")
 
-            if 'duration' not in self.protocol_data:
-                raise KeyError(
-                    f"No 'duration' field found in protocol data "
-                    f"({sequence_path.name})")
-
-            try:
-                self.duration = float(self.protocol_data['duration'])
-            except (TypeError, ValueError):
-                raise ValueError(
-                    f"'duration' must be a number, got "
-                    f"{self.protocol_data['duration']!r}")
-
-            if self.duration <= 0:
-                raise ValueError(
-                    f"'duration' must be positive, got {self.duration}")
-            
-            # Build sequence from JSON data
-            self._build_sequence_from_data()
-
-            for warning in self.warnings:
-                print(f"Warning: {warning}")
-            
-            print(f"Loaded protocol: {self.protocol_name}")
-            print(f"Duration: {self.duration}s")
-            print(f"Sequence events: {len(self.sequence)}")
-            
-        except json.JSONDecodeError as e:
-            raise json.JSONDecodeError(f"Invalid JSON in sequence file: {e}")
-        
-        except Exception as e:
-            raise Exception(f"Error loading sequence file: {e}")
+        sequence, warnings = self._build_sequence(data.get('sequence'), duration)
+        self.protocol_data = data
+        self.protocol_name = data.get('protocol_name', 'Unknown')
+        self.duration = duration
+        self.sequence = sequence
+        self.warnings = warnings
 
     _EVENT_KEYS = {
         'time', 'device', 'pin', 'action', 'duration', 'mode', 'freq',
         'range', 'value', 'description'}
 
-    def _build_sequence_from_data(self) -> None:
+    def _build_sequence(self, raw_events, duration: float) -> tuple:
         """
         Build the execution sequence from loaded JSON data.
 
@@ -172,12 +152,6 @@ class ProtocolRunner:
         ProtocolError
             Listing every problem found.
         """
-        self.sequence = []
-        self.warnings = []
-
-        if 'sequence' not in self.protocol_data:
-            raise KeyError("No 'sequence' field found in protocol data")
-        raw_events = self.protocol_data['sequence']
         if not isinstance(raw_events, list):
             raise ProtocolError("'sequence' must be a list of events")
 
@@ -185,11 +159,11 @@ class ProtocolRunner:
         for index, raw in enumerate(raw_events, start=1):
             try:
                 events.append(self._parse_event(raw))
-            except ValueError as e:
+            except (ValueError, OverflowError) as e:
                 errors.append(f"event {index}: {e}")
 
         events.sort(key=lambda e: e.time)
-        check_errors, warnings = self._check_sequence(events)
+        check_errors, warnings = self._check_sequence(events, duration)
         errors += check_errors
 
         if errors:
@@ -197,8 +171,7 @@ class ProtocolRunner:
                 f"{len(errors)} problem(s) in the sequence:\n- "
                 + "\n- ".join(errors))
 
-        self.sequence = events
-        self.warnings = warnings
+        return events, warnings
 
     def _parse_event(self, raw: dict) -> SequenceEvent:
         """Turn one JSON event into a SequenceEvent. Raises ValueError."""
@@ -287,7 +260,7 @@ class ProtocolRunner:
             action=action,
             duration=seconds)
 
-    def _check_sequence(self, events: list) -> tuple:
+    def _check_sequence(self, events: list, duration: float) -> tuple:
         """
         Check the time-ordered events as a whole.
 
@@ -301,10 +274,10 @@ class ProtocolRunner:
         pins = self.messages.config.pins
 
         for event in events:
-            if event.time >= self.duration:
+            if event.time >= duration:
                 warnings.append(
                     f"'{event.description}' is scheduled at {event.time:g} s, "
-                    f"at or after the protocol duration ({self.duration:g} s), "
+                    f"at or after the protocol duration ({duration:g} s), "
                     f"and will never fire")
 
             if event.action == 'OFF':
@@ -327,10 +300,10 @@ class ProtocolRunner:
             else:
                 left_on.pop(event.pin, None)
                 end = event.time + event.duration
-                if end > self.duration:
+                if end > duration:
                     warnings.append(
                         f"'{event.description}' ends at {end:g} s, after the "
-                        f"protocol duration ({self.duration:g} s)")
+                        f"protocol duration ({duration:g} s)")
 
         for event in left_on.values():
             warnings.append(
@@ -443,64 +416,32 @@ class ProtocolRunner:
         }
 
     @staticmethod
-    def list_available_protocols(
-        sequences_dir: str = None
-    ) -> list:
-        """
-        List all available protocol sequence files.
-        
-        Args:
-            sequences_dir: Directory to search for sequence files
-            
-        Returns:
-            List of protocol names (without .json extension)
-        """
-        if sequences_dir is None:
-            sequences_dir = Path(__file__).parent.parent.parent / "protocols"
-        else:
-            sequences_dir = Path(sequences_dir)
-        
-        if not sequences_dir.exists():
-            return []
-        
-        protocols = []
-        for json_file in sequences_dir.glob("*.json"):
-            protocols.append(json_file.stem)  # Filename without extension
-            
-        return sorted(protocols)
-
-
-# Auto-discover available protocols from JSON files
-def _get_available_protocols():
-    """Dynamically discover available protocol sequence files"""
-    try:
-        
-        # Handle PyInstaller bundled app
+    def bundled_dir() -> Path:
         if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
-            # Running in PyInstaller bundle
-            protocols_dir = Path(sys._MEIPASS) / "protocols"
-        else:
-            # Running in normal Python environment
-            protocols_dir = Path(__file__).parent.parent / "protocols"
-        
-        if not protocols_dir.exists():
-            print(f"Protocols directory not found: {protocols_dir}")  # Debug
-            return []
-        
-        # Find all .json files and return their names without extension
-        protocols = []
-        for json_file in protocols_dir.glob("*.json"):
-            protocols.append(json_file.stem)  # filename without .json extension
+            return Path(sys._MEIPASS) / 'protocols'
+        return Path(__file__).parent.parent / 'protocols'
 
-        return sorted(protocols)
-        
-    except Exception as e:
-        print(f"Error discovering protocols: {e}")  # Debug
-        # Fallback to hardcoded list if discovery fails
-        return [
-            "fear_conditioning",
-            "fear_recall", 
-            "habituation"
-        ]
+    @staticmethod
+    def user_dir() -> Path:
+        return HardwareConfig.default_path().parent / 'protocols'
 
-AVAILABLE_PROTOCOLS = _get_available_protocols()
+    @classmethod
+    def available_protocol_paths(cls) -> dict[str, Path]:
+        """Find protocols in the user library and the bundled examples."""
+        return {
+            path.stem: path
+            for folder in (cls.user_dir(), cls.bundled_dir())
+            for path in folder.glob('*.json')
+            if path.is_file()
+        }
+
+    @classmethod
+    def list_available_protocols(cls, sequences_dir: str = None) -> list:
+        if sequences_dir is None:
+            return sorted(cls.available_protocol_paths())
+        return sorted(
+            path.stem for path in Path(sequences_dir).glob('*.json')
+            if path.is_file())
+
+
+AVAILABLE_PROTOCOLS = ProtocolRunner.list_available_protocols()
