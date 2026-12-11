@@ -1,5 +1,7 @@
 from __future__ import annotations
-from PyQt5.QtCore import Qt
+from pathlib import Path
+
+from PyQt5.QtCore import QStandardPaths, Qt
 from PyQt5.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox,
@@ -205,7 +207,7 @@ class HardwareConfigDialog(QDialog):
     """
 
     PIN_HEADERS = [
-        'Use', 'Pin', 'Label', 'Type', 'Active low', 'Hard-stop',
+        'Active', 'Pin', 'Label', 'Type', 'Active low', 'Hard-stop',
         'Threshold', 'Active below']
     DEVICE_HEADERS = [
         'Name', 'Pin', 'Mode', 'Tone', 'Noise from', 'Noise to', 'PWM duty', '']
@@ -228,7 +230,7 @@ class HardwareConfigDialog(QDialog):
         self.resize(900, 640)
 
         self._path = HardwareConfig.default_path()
-        self._source_text = ''
+        self._source_path = None
         self._board_name = ''
         self._loading = False
         self._dropped: list = []
@@ -239,8 +241,10 @@ class HardwareConfigDialog(QDialog):
         self._init_widgets()
 
         if config is None:
-            config = self._load_initial()
-        self._set_config(config)
+            config, source = self._load_initial()
+        else:
+            source = None
+        self._set_config(config, source)
 
     # ------------------------------------------------------------------
     # Layout
@@ -260,16 +264,29 @@ class HardwareConfigDialog(QDialog):
         self.board_combo.currentIndexChanged.connect(self._on_board_changed)
         top.addWidget(self.board_combo, 0, 1)
 
-        top.addWidget(QLabel('Config file:'), 1, 0)
-        self.path_label = QLabel()
-        self.path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        top.addWidget(self.path_label, 1, 1)
-        self.load_button = QPushButton('Load...')
+        top.addWidget(QLabel('Editing:'), 1, 0)
+        self.source_label = QLabel()
+        self.source_label.setTextFormat(Qt.PlainText)
+        self.source_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.source_label.setWordWrap(True)
+        top.addWidget(self.source_label, 1, 1)
+        self.load_button = QPushButton('Open file...')
+        self.load_button.setToolTip(
+            'Load a JSON file into the editor. Apply & Close makes it active.')
         self.load_button.clicked.connect(self._load_file)
         top.addWidget(self.load_button, 1, 2)
         self.save_as_button = QPushButton('Save as...')
+        self.save_as_button.setToolTip(
+            'Write the settings in the editor to a separate JSON file.')
         self.save_as_button.clicked.connect(self._save_as)
         top.addWidget(self.save_as_button, 1, 3)
+
+        top.addWidget(QLabel('Per-user session file:'), 2, 0)
+        self.path_label = QLabel()
+        self.path_label.setTextFormat(Qt.PlainText)
+        self.path_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.path_label.setWordWrap(True)
+        top.addWidget(self.path_label, 2, 1, 1, 3)
         top.setColumnStretch(1, 1)
         layout.addLayout(top)
 
@@ -300,7 +317,8 @@ class HardwareConfigDialog(QDialog):
         devices_layout = QVBoxLayout(devices_tab)
         devices_help = QLabel(
             "Names that protocols use (\"device\": \"tone\"). Several devices "
-            "can share a pin, e.g. a tone and white noise on the speaker.")
+            "can share a pin, e.g. a tone and white noise on the speaker. "
+            "Applying or exporting includes only devices on active pins.")
         devices_help.setWordWrap(True)
         devices_layout.addWidget(devices_help)
         self.device_table = QTableWidget(0, len(self.DEVICE_HEADERS))
@@ -332,13 +350,16 @@ class HardwareConfigDialog(QDialog):
         self.reset_button = QPushButton('Reset to defaults')
         self.reset_button.clicked.connect(
             lambda: self._set_config(
-                HardwareConfig.load(HardwareConfig.default_config_path())))
+                HardwareConfig.load(HardwareConfig.default_config_path()),
+                HardwareConfig.default_config_path()))
         buttons.addWidget(self.reset_button)
         buttons.addStretch(1)
         self.cancel_button = QPushButton('Cancel')
         self.cancel_button.clicked.connect(self.reject)
         buttons.addWidget(self.cancel_button)
-        self.save_button = QPushButton('Save')
+        self.save_button = QPushButton('Apply && Close')
+        self.save_button.setToolTip(
+            'Save for future sessions under your user account and close.')
         self.save_button.setDefault(True)
         self.save_button.clicked.connect(self._save)
         buttons.addWidget(self.save_button)
@@ -348,20 +369,24 @@ class HardwareConfigDialog(QDialog):
     # Loading a config into the widgets
     # ------------------------------------------------------------------
 
-    def _load_initial(self) -> HardwareConfig:
-        try:
-            return HardwareConfig.load(self._path)
-        except (HardwareConfigError, OSError) as e:
-            QMessageBox.warning(
-                self, 'Hardware configuration',
-                f"Could not read {self._path}:\n{e}\n\n"
-                f"Starting from the default configuration.")
-            return HardwareConfig.load(HardwareConfig.default_config_path())
+    def _load_initial(self) -> tuple[HardwareConfig, Path]:
+        if self._path.exists():
+            try:
+                config = HardwareConfig.load(self._path)
+                source = Path(config.source_path) if config.source_path else self._path
+                return config, source
+            except (HardwareConfigError, OSError) as e:
+                QMessageBox.warning(
+                    self, 'Hardware configuration',
+                    f"Could not read {self._path}:\n{e}\n\n"
+                    "Starting from the default configuration.")
+        default_path = HardwareConfig.default_config_path()
+        return HardwareConfig.load(default_path), default_path
 
-    def _set_config(self, config: HardwareConfig, source: str = '') -> None:
+    def _set_config(self, config: HardwareConfig, source: Path | None) -> None:
         """Show a configuration in the widgets, replacing what is there."""
 
-        self._source_text = source
+        self._source_path = source
         notes = []
 
         index = self.board_combo.findData(config.board)
@@ -420,11 +445,11 @@ class HardwareConfigDialog(QDialog):
     def _on_board_changed(self, *_) -> None:
         if self._loading:
             return
-        old, _ = self._build()
+        old, _ = self._build(include_inactive_devices=True)
         self._set_config(HardwareConfig(
             board=self.board_combo.currentData(),
             pins=old.pins, devices=old.devices),
-            self._source_text)
+            self._source_path)
 
     # ------------------------------------------------------------------
     # Devices
@@ -439,10 +464,17 @@ class HardwareConfigDialog(QDialog):
         for column, widget in enumerate(row.widgets()):
             self.device_table.setCellWidget(index, column, widget)
 
+    def _used_output_pins(self) -> list:
+        return [
+            pin for pin in self._output_pins()
+            if self._pin_rows[pin].use.isChecked()
+            and self._pin_rows[pin].kind.currentData() == OUTPUT]
+
     def _add_device(self) -> None:
-        pins = self._output_pins()
-        self._add_device_row('', DevicePreset(pins[0] if pins else 2))
-        self._refresh()
+        pins = self._used_output_pins()
+        if pins:
+            self._add_device_row('', DevicePreset(pins[0]))
+            self._refresh()
 
     def _remove_device(self, row: _DeviceRow) -> None:
         index = self._device_rows.index(row)
@@ -454,7 +486,7 @@ class HardwareConfigDialog(QDialog):
     # Reading the widgets, validation
     # ------------------------------------------------------------------
 
-    def _build(self) -> tuple:
+    def _build(self, *, include_inactive_devices: bool = False) -> tuple:
         """Return the configuration shown, and problems the model can't hold."""
 
         errors = []
@@ -466,6 +498,9 @@ class HardwareConfigDialog(QDialog):
 
         devices = {}
         for row in self._device_rows:
+            pin = row.pin.currentData()
+            if not include_inactive_devices and pin not in pins:
+                continue
             name = row.name.text().strip()
             if not name:
                 errors.append("A device has no name")
@@ -490,6 +525,12 @@ class HardwareConfigDialog(QDialog):
         if self._loading:
             return
 
+        for index, device in enumerate(self._device_rows):
+            pin = self._pin_rows.get(device.pin.currentData())
+            self.device_table.setRowHidden(
+                index, pin is None or not pin.use.isChecked())
+        self.add_device_button.setEnabled(bool(self._used_output_pins()))
+
         notes = list(self._extra_notes)
         if self._dropped:
             profile = get_profile(self._board_name)
@@ -498,9 +539,9 @@ class HardwareConfigDialog(QDialog):
                 f"{profile.label or profile.name} and were removed.")
         self.note_label.setText(' '.join(notes))
 
-        shown = (f"Loaded from {self._source_text} (not applied until saved)"
-                 if self._source_text else f"{self._path} (used by sessions)")
-        self.path_label.setText(shown)
+        self.source_label.setText(
+            str(self._source_path) if self._source_path else 'Provided configuration')
+        self.path_label.setText(str(self._path))
 
         problems = self.problems()
         text = '\n'.join(f"- {p}" for p in problems[:6])
@@ -516,7 +557,7 @@ class HardwareConfigDialog(QDialog):
 
     def _load_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, 'Load hardware configuration',
+            self, 'Open hardware configuration',
             str(HardwareConfig.bundled_dir()), 'JSON files (*.json)')
         if not path:
             return
@@ -526,15 +567,22 @@ class HardwareConfigDialog(QDialog):
             QMessageBox.warning(
                 self, 'Hardware configuration', f"Could not load {path}:\n{e}")
             return
-        self._set_config(config, source=path)
+        self._set_config(config, Path(path))
 
     def _save_as(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, 'Save hardware configuration', str(self._path.parent),
+            self, 'Export hardware configuration',
+            QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation),
             'JSON files (*.json)')
         if not path:
             return
         try:
+            if Path(path).resolve() == self._path.resolve():
+                QMessageBox.warning(
+                    self, 'Export hardware configuration',
+                    'Choose a different file for the copy. Use Apply & Close '
+                    'to update the session settings.')
+                return
             self.config().save(path)
         except OSError as e:
             QMessageBox.critical(
@@ -542,8 +590,11 @@ class HardwareConfigDialog(QDialog):
 
     def _save(self) -> None:
         """Save to the file sessions read, and close."""
+        config = self.config()
+        if self._source_path and self._source_path != self._path:
+            config.source_path = str(self._source_path)
         try:
-            self.config().save(self._path)
+            config.save(self._path)
         except OSError as e:
             QMessageBox.critical(
                 self, 'Hardware configuration',
