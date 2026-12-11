@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "board": "mega2560",
+  "pins": {
+    "3": {
+      "label": "led"
+    },
+    "4": {
+      "label": "led_2"
+    },
+    "54": {
+      "label": "proximity sensor",
+      "watch": {
+        "threshold": 100,
+        "active_below": true
+      }
+    }
+  },
+  "devices": {
+    "led": {
+      "pin": 3,
+      "mode": "digital"
+    },
+    "led_2": {
+      "pin": 4,
+      "mode": "digital"
+    }
+  }
+}
