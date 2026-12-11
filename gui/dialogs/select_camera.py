@@ -25,8 +25,11 @@ class SelectCameraDialog(QDialog):
     NO_CAMERA_LABEL = 'No camera (no video)'
     SCANNING_LABEL = 'Scanning for cameras...'
 
-    def __init__(self, cameras: Optional[list] = None) -> None:
+    def __init__(
+            self, cameras: Optional[list] = None, selected_camera: Optional[int] = 0
+    ) -> None:
         super().__init__()
+        self._selected_camera = selected_camera
 
         self.setWindowTitle('Camera Selection')
         self.setWindowIcon(QIcon('..\\pyhavior_icon.png'))
@@ -46,7 +49,7 @@ class SelectCameraDialog(QDialog):
         self.layout.addWidget(self.ok_button, 1, 1)
 
         self.cancel_button = QPushButton('Cancel')
-        self.cancel_button.clicked.connect(self.accept)
+        self.cancel_button.clicked.connect(self.reject)
         self.layout.addWidget(self.cancel_button, 1, 2)
 
         if cameras is None:
@@ -76,16 +79,10 @@ class SelectCameraDialog(QDialog):
             for cam_index, cam_info in cameras:
                 self.camera_combo.addItem(cam_info, cam_index)
 
-            # Default to Camera 0 (first camera found)
-            for i, (cam_index, cam_info) in enumerate(cameras):
-                if cam_index == 0:
-                    self.camera_combo.setCurrentIndex(i)
-                    break
-
         # Always available: the session can run without video
         self.camera_combo.addItem(self.NO_CAMERA_LABEL, None)
-        if not cameras:
-            self.camera_combo.setCurrentIndex(0)
+        current = self.camera_combo.findData(self._selected_camera)
+        self.camera_combo.setCurrentIndex(max(0, current))
 
         self.camera_combo.setEnabled(True)
         self.ok_button.setEnabled(True)
