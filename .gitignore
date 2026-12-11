@@ -42,3 +42,6 @@ build/
 
 # Local
 data/
+
+# Agent files
+*AGENTS.md
