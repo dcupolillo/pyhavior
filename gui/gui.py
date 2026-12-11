@@ -1,12 +1,17 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
+"""Main window for configuring and running Pyhavior sessions."""
 
 import sys
+from pathlib import Path
+
 import cv2
 from PyQt5 import QtGui, QtWidgets
 from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import QWidget, QMainWindow, QGridLayout
-from pyhavior.gui.frames import InfoDisplayFrame, SettingsFrame, SaveFrame, RecordFrame
+from PyQt5.QtWidgets import QGroupBox, QMainWindow, QVBoxLayout, QWidget
+from serial.tools import list_ports
+
+from pyhavior.core.boards import detect_arduino_port
+from pyhavior.gui.frames import HardwareFrame, InfoDisplayFrame, RecordFrame, SaveFrame, SetupFrame
+
 try:
     if hasattr(cv2, "utils") and hasattr(cv2.utils, "logging"):
         cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
@@ -18,61 +23,59 @@ class Main(QMainWindow):
     """Main window of the behavior-controlling interface."""
 
     def __init__(self) -> None:
-        """
-        Class representing the main window of the
-        behavior-controlling interface.
-
-        Lays out the main frames with additional functionalities.
-
-        Returns
-        -------
-        None
-
-        """
         super().__init__()
         self.init_window()
         self.init_frames()
+        self.resize(self.sizeHint().width(), self.sizeHint().height())
 
     def init_window(self) -> None:
-
-        self.setGeometry(100, 100, 700, 400)  # Made window wider
         self.setWindowTitle('Pyhavior')
-        self.setWindowIcon(QIcon('..\\pyhavior_icon.png'))
+        icon_path = Path(__file__).resolve().parents[1] / 'pyhavior_icon.ico'
+        self.setWindowIcon(QIcon(str(icon_path)))
 
         self.main_widget = QWidget()
         self.setCentralWidget(self.main_widget)
-        self.layout = QGridLayout(self.main_widget)
+        self.layout = QVBoxLayout(self.main_widget)
+        self.layout.setContentsMargins(20, 16, 20, 20)
+        self.layout.setSpacing(12)
 
     def init_frames(self) -> None:
-
-        # Create info display frame first
         self.info_display_frame = InfoDisplayFrame()
-        
-        self.settings_frame = SettingsFrame(None)  # Will connect later
-        self.layout.addWidget(self.settings_frame, 0, 0)
-        
-        # Add info display frame below buttons, above save frame
-        self.layout.addWidget(self.info_display_frame, 1, 0)
-        
         self.save_frame = SaveFrame()
-        self.layout.addWidget(self.save_frame, 2, 0)
 
-        self.record_frame = RecordFrame(self.save_frame, self.info_display_frame)
-        self.layout.addWidget(self.record_frame, 3, 0, 1, 1)
-        
-        # Connect settings frame to record frame after creation
-        self.settings_frame.record_frame = self.record_frame
+        try:
+            ports = list_ports.comports()
+        except OSError as exc:
+            print(f"Could not list serial ports: {exc}")
+            ports = []
+        self.record_frame = RecordFrame(
+            self.save_frame, self.info_display_frame,
+            default_com_port=detect_arduino_port(ports))
+        self.hardware_frame = HardwareFrame(self.record_frame)
+        self.setup_frame = SetupFrame(self.record_frame, self.info_display_frame)
 
-    def closeEvent(
-            self,
-            event: QtGui.QCloseEvent
-    ) -> None:
-        """
-        Handles the closing event of the main window.
-        """
-        # Also closes the session summary window left open after a session
+        recording = QGroupBox('Recording')
+        recording_layout = QVBoxLayout(recording)
+        recording_layout.setContentsMargins(14, 14, 14, 14)
+        recording_layout.setSpacing(8)
+        recording_layout.addWidget(self.save_frame)
+        recording_layout.addWidget(self.record_frame)
+        self.record_frame.record_button.setMinimumWidth(118)
+        self.record_frame.stop_button.setMinimumWidth(88)
+
+        for section in (self.hardware_frame, self.setup_frame, recording):
+            self.layout.addWidget(section)
+        self.layout.addStretch()
+
+    @property
+    def settings_frame(self) -> HardwareFrame:
+        """Compatibility reference for callers of the hardware controls."""
+        return self.hardware_frame
+
+    def closeEvent(self, event: QtGui.QCloseEvent) -> None:
+        """Shut down the session and hardware workers before closing."""
         self.record_frame.shutdown()
-        self.settings_frame.shutdown()
+        self.hardware_frame.shutdown()
         event.accept()
 
 
