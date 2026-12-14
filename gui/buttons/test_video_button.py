@@ -1,6 +1,3 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
-
 from PyQt5.QtWidgets import QMessageBox, QPushButton, QWidget
 
 from pyhavior.core.threads import VideoThread
@@ -8,13 +5,26 @@ from pyhavior.gui.windows import VideoWindow
 
 
 class TestVideoButton(QPushButton):
-    """Button to start/stop video preview."""
+    """
+    Button to start/stop video preview.
+    """
 
     def __init__(
             self,
             parent: QWidget = None,
             get_camera_device: callable = None
     ) -> None:
+        """
+        Initialize the test video button.
+
+        Parameters
+        ----------
+        parent : QWidget, optional
+            The parent widget.
+        get_camera_device : callable, optional
+            Function to get the current camera device.
+        """
+
         super().__init__('Preview Video')
 
         self.setCheckable(True)
@@ -27,6 +37,13 @@ class TestVideoButton(QPushButton):
             self.untoggle_video_stream)
 
     def toggle_video_stream(self) -> None:
+        """
+        Toggle the video stream on or off based on the button state.
+
+        Parameters
+        ----------
+        None
+        """
         if self.isChecked():
             if not self.video_thread:
                 # Get the current camera device (defaults to 0 if not available)
@@ -63,6 +80,13 @@ class TestVideoButton(QPushButton):
         self.untoggle_video_stream()
 
     def untoggle_video_stream(self) -> None:
+        """
+        Stop the video stream and reset the button state.
+
+        Parameters
+        ----------
+        None
+        """
         self.setText('Preview Video')
         self.setChecked(False)
         if self.video_thread:
