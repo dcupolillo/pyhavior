@@ -67,11 +67,6 @@ class Main(QMainWindow):
             self.layout.addWidget(section)
         self.layout.addStretch()
 
-    @property
-    def settings_frame(self) -> HardwareFrame:
-        """Compatibility reference for callers of the hardware controls."""
-        return self.hardware_frame
-
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         """Shut down the session and hardware workers before closing."""
         self.record_frame.shutdown()
