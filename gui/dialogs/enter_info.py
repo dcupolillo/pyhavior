@@ -1,4 +1,3 @@
-from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QDialog, QGridLayout, QLabel, QLineEdit, QPushButton, 
     QComboBox, QDateEdit
@@ -25,7 +24,6 @@ class EnterInfoDialog(QDialog):
         super().__init__()
 
         self.setWindowTitle("Enter info")
-        self.setWindowIcon(QIcon('..\\pyhavior_icon.png'))
         self.layout = QGridLayout(self)
 
         labels = [f'{i}' for i in self.info]

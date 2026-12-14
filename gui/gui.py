@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cv2
 from PyQt5 import QtGui, QtWidgets
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QGroupBox, QMainWindow, QVBoxLayout, QWidget
 from serial.tools import list_ports
@@ -31,7 +32,9 @@ class Main(QMainWindow):
     def init_window(self) -> None:
         self.setWindowTitle('Pyhavior')
         icon_path = Path(__file__).resolve().parents[1] / 'pyhavior_icon.ico'
-        self.setWindowIcon(QIcon(str(icon_path)))
+        QtWidgets.QApplication.setWindowIcon(QIcon(str(icon_path)))
+        # Qt's file and folder pickers can inherit the application icon.
+        QtWidgets.QApplication.setAttribute(Qt.AA_DontUseNativeDialogs)
 
         self.main_widget = QWidget()
         self.setCentralWidget(self.main_widget)

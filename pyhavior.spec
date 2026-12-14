@@ -5,7 +5,11 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('protocols', 'protocols'), ('configurations', 'configurations')],
+    datas=[
+        ('protocols', 'protocols'),
+        ('configurations', 'configurations'),
+        ('pyhavior_icon.ico', 'pyhavior'),
+    ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

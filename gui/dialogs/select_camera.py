@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QDialog, QGridLayout, QLabel, QPushButton, QComboBox
 )
@@ -45,7 +44,6 @@ class SelectCameraDialog(QDialog):
         self._selected_camera = selected_camera
 
         self.setWindowTitle('Camera Selection')
-        self.setWindowIcon(QIcon('..\\pyhavior_icon.png'))
         self.layout = QGridLayout(self)
 
         self.layout.addWidget(QLabel('Camera Device:'), 0, 0)
