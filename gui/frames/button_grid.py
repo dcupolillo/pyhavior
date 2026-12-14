@@ -1,11 +1,25 @@
 from PyQt5.QtWidgets import QGridLayout, QPushButton, QSizePolicy
 
 
-def arrange_buttons(layout: QGridLayout, *rows: tuple[QPushButton | None, ...]) -> None:
-    """Lay out Hardware and Setup actions in matching three-column grids."""
+def arrange_buttons(
+        layout: QGridLayout,
+        *rows: tuple[QPushButton | None, ...]
+) -> None:
+    """
+    Lay out Hardware and Setup actions in matching three-column grids.
+    Helper function to arrange buttons in a grid with consistent spacing and sizing.
+    
+    Parameters
+    ----------
+    layout : QGridLayout
+        The layout to arrange the buttons in.
+    *rows : tuple[QPushButton | None, ...]
+        Tuples representing rows of buttons. Each tuple can contain QPushButton instances or None.
+    """
     button_columns = (0, 2, 4)
     layout.setVerticalSpacing(8)
     layout.setHorizontalSpacing(0)
+    
     # Reserve both gaps even when the last button column is empty.
     for gap_column in (1, 3):
         layout.setColumnMinimumWidth(gap_column, 8)
