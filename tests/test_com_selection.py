@@ -8,6 +8,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from PyQt5.QtWidgets import QApplication
 from pyhavior.core import AVAILABLE_PROTOCOLS
 from pyhavior.gui.dialogs import EnterCOMDialog
+from pyhavior.gui.frames import HardwareFrame
 from pyhavior.gui.gui import Main
 
 
@@ -22,7 +23,7 @@ class COMSelectionTests(unittest.TestCase):
 
     def make_window(self, ports):
         with patch('serial.tools.list_ports.comports', return_value=ports), \
-                patch('pyhavior.gui.frames.settings.SettingsFrame.start_camera_scan'):
+                patch.object(HardwareFrame, 'start_camera_scan'):
             window = Main()
         self.addCleanup(window.close)
         return window
@@ -32,7 +33,7 @@ class COMSelectionTests(unittest.TestCase):
             port('COM3', 0x1A86, 0x7523), port('COM9', 0x2341, 0x0042)])
         self.assertEqual(window.record_frame.com_port, 'COM9')
         self.assertTrue(window.record_frame.arduino_selected)
-        self.assertIn('COM9', window.settings_frame.com_button.text())
+        self.assertIn('COM9', window.hardware_frame.com_button.text())
 
     def test_startup_leaves_ambiguous_or_unrecognised_ports_unselected(self):
         for ports in ([], [port('COM3', 0x1A86, 0x7523)],
@@ -41,7 +42,7 @@ class COMSelectionTests(unittest.TestCase):
                 window = self.make_window(ports)
                 self.assertIsNone(window.record_frame.com_port)
                 self.assertFalse(window.record_frame.arduino_selected)
-                self.assertEqual(window.settings_frame.com_button.toolTip(), 'Select COM port')
+                self.assertEqual(window.hardware_frame.com_button.toolTip(), 'Select COM port')
 
     def test_cancel_keeps_recording_disabled_and_explicit_dry_run_enables_it(self):
         window = self.make_window([])
@@ -58,7 +59,7 @@ class COMSelectionTests(unittest.TestCase):
 
         with patch('serial.tools.list_ports.comports', return_value=[]), \
                 patch.object(EnterCOMDialog, 'exec_', cancel):
-            window.settings_frame.set_com()
+            window.hardware_frame.set_com()
         self.assertFalse(record.arduino_selected)
         self.assertFalse(record.record_button.isEnabled())
 
@@ -69,7 +70,7 @@ class COMSelectionTests(unittest.TestCase):
 
         with patch('serial.tools.list_ports.comports', return_value=[]), \
                 patch.object(EnterCOMDialog, 'exec_', choose_dry_run):
-            window.settings_frame.set_com()
+            window.hardware_frame.set_com()
         self.assertTrue(record.arduino_selected)
         self.assertIsNone(record.com_port)
         self.assertTrue(record.record_button.isEnabled())
