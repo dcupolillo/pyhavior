@@ -122,7 +122,7 @@ class HardwareFrame(QGroupBox):
         self.camera_button = QPushButton('Select Camera')
         self.camera_button.clicked.connect(self.select_camera)
 
-        self.hardware_button = QPushButton('Pin Configuration')
+        self.hardware_button = QPushButton('Hardware Configuration')
         self.hardware_button.clicked.connect(self.set_hardware)
 
         self.check_video_button = TestVideoButton(
