@@ -14,7 +14,8 @@ dependencies = [
     "numpy",
     "opencv-python",
     "PyQt5",
-    "pyserial"
+    "pyserial",
+    "tqdm"
 ]
 
 [tool.setuptools]
