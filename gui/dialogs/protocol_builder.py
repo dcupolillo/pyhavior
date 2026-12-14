@@ -15,10 +15,23 @@ from .protocol_timeline import ProtocolTimeline, finite_number
 
 
 class EventDialog(QDialog):
-    """Edit a timed, ON, or OFF command."""
+    """
+    Dialog for editing or adding an event in the protocol.
 
-    def __init__(self, config, event, parent):
+    This dialog allows the user to configure the details of an event, including the target
+    (device or pin), start time, action type, duration, mode, frequency, noise range, PWM value,
+    and description.
+    """
+
+    def __init__(
+            self,
+            config: ProtocolRunner,
+            event: dict,
+            parent: QWidget
+    ) -> None:
+        
         super().__init__(parent)
+        
         self.setWindowTitle('Edit Event' if event else 'Add Event')
         self.config = config
         self.event = event
@@ -68,7 +81,10 @@ class EventDialog(QDialog):
             choice.currentTextChanged.connect(self.update_fields)
         self.update_fields()
 
-    def update_fields(self):
+    def update_fields(self) -> None:
+        """
+        Update the visibility of form fields based on the current selections.
+        """
         by_pin = self.target_type.currentText() == 'Pin'
         action = self.action.currentText()
         preset = self.config.devices.get(self.device.currentText().strip().lower())
@@ -83,7 +99,10 @@ class EventDialog(QDialog):
             field.setVisible(visible)
             self.form.labelForField(field).setVisible(visible)
 
-    def accept(self):
+    def accept(self) -> None:
+        """
+        Validate and accept the event form.
+        """
         start = finite_number(self.time.text())
         if start is None or start < 0:
             self.error.setText('Enter a nonnegative start time.')
@@ -122,10 +141,21 @@ class EventDialog(QDialog):
 
 
 class ProtocolBuilderDialog(QDialog):
-    """Create and edit the JSON schedules used by ProtocolRunner."""
+    """
+    Create and edit the JSON schedules used by ProtocolRunner.
 
-    def __init__(self, parent=None, path=None):
+    This dialog provides an interface for managing protocol schedules, including creating new protocols,
+    opening existing ones, saving changes, and editing the details of individual events within the protocol.
+    """
+
+    def __init__(
+            self,
+            parent: QWidget = None,
+            path: str = None
+    ) -> None:
+        
         super().__init__(parent)
+        
         self.runner = ProtocolRunner()
         self.config = self.runner.messages.config
         self.resize(960, 720)
@@ -230,7 +260,21 @@ class ProtocolBuilderDialog(QDialog):
         if path is not None:
             self.load_document(path)
 
-    def set_document(self, data, path=None):
+    def set_document(
+            self,
+            data: dict,
+            path: str = None
+    ) -> None:
+        """
+        Set the current document data and path.
+
+        Parameters
+        ----------
+        data : dict
+            The protocol data to set.
+        path : str, optional
+            The file path associated with the document, by default None.
+        """
         self.data = data
         self.path = path
         self.events = list(data['sequence'])
@@ -244,7 +288,15 @@ class ProtocolBuilderDialog(QDialog):
         self.saved_data = self.document_data()
         self.refresh_events()
 
-    def document_data(self):
+    def document_data(self) -> dict:
+        """
+        Retrieve the current document data from the UI fields.
+
+        Returns
+        -------
+        dict
+            The current protocol data including name, duration, description, and sequence.
+        """
         data = dict(self.data)
         data['protocol_name'] = self.name.text().strip()
         data['duration'] = finite_number(self.duration.text())
@@ -253,7 +305,10 @@ class ProtocolBuilderDialog(QDialog):
         data['sequence'] = self.events.copy()
         return data
 
-    def update_preview(self):
+    def update_preview(self) -> None:
+        """
+        Update the preview of the protocol, including the timeline and validation status.
+        """
         data = self.document_data()
         dirty = ' *' if data != self.saved_data else ''
         filename = f' — {self.path.name}' if self.path else ''
@@ -272,7 +327,21 @@ class ProtocolBuilderDialog(QDialog):
                 self.status.setToolTip('')
                 self.details_button.hide()
 
-    def show_status(self, details, label):
+    def show_status(
+            self,
+            details: str,
+            label: str
+    ) -> None:
+        """
+        Display the status message with details and label.
+
+        Parameters
+        ----------
+        details : str
+            The detailed status message.
+        label : str
+            The label for the status message.
+        """
         summary = ' '.join(details.split())
         if len(summary) > 160:
             summary = summary[:157] + '…'
@@ -280,7 +349,10 @@ class ProtocolBuilderDialog(QDialog):
         self.status.setToolTip(details)
         self.details_button.show()
 
-    def show_details(self):
+    def show_details(self) -> None:
+        """
+        Show the detailed status message in a message box.
+        """
         message = QMessageBox(self)
         message.setWindowTitle('Schedule Validation')
         message.setTextFormat(Qt.PlainText)
@@ -288,7 +360,15 @@ class ProtocolBuilderDialog(QDialog):
         message.setDetailedText(self.status.toolTip())
         message.exec_()
 
-    def refresh_events(self, select=()):
+    def refresh_events(self, select: list[int] = ()) -> None:
+        """
+        Refresh the events table with the current events and optionally select specific rows.
+
+        Parameters
+        ----------
+        select : list[int], optional
+            The list of row indices to select, by default ().
+        """
         self.table.clearSelection()
         self.table.setRowCount(len(self.events))
         for row, event in enumerate(self.events):
@@ -307,43 +387,82 @@ class ProtocolBuilderDialog(QDialog):
             self.table.scrollToItem(self.table.item(select[0], 0))
         self.update_preview()
 
-    def selected_rows(self):
+    def selected_rows(self) -> list[int]:
+        """
+        Get the list of currently selected row indices in the events table.
+
+        Returns
+        -------
+        list[int]
+            The sorted list of selected row indices.
+        """
         return sorted(index.row() for index in self.table.selectionModel().selectedRows())
 
-    def select_event(self, row):
+    def select_event(self, row: int) -> None:
+        """
+        Select a specific event row in the events table.
+
+        Parameters
+        ----------
+        row : int
+            The index of the row to select.
+        """
         self.table.selectRow(row)
         self.table.scrollToItem(self.table.item(row, 0))
 
-    def update_selection(self):
+    def update_selection(self) -> None:
+        """
+        Update the state of the selection-dependent buttons and timeline based on the current selection.
+        """
         rows = self.selected_rows()
         self.edit_button.setEnabled(len(rows) == 1)
         self.remove_button.setEnabled(bool(rows))
         self.repeat_button.setEnabled(bool(rows))
         self.timeline.set_selection(rows)
 
-    def add_event(self):
+    def add_event(self) -> None:
+        """
+        Open the dialog to add a new event and refresh the events table if an event is added.
+        """
         dialog = EventDialog(self.config, {}, self)
         if dialog.exec_():
             self.events.append(dialog.event)
             self.refresh_events([len(self.events) - 1])
 
-    def edit_selected(self):
+    def edit_selected(self) -> None:
+        """
+        Edit the currently selected event if exactly one row is selected.
+        """
         rows = self.selected_rows()
         if len(rows) == 1:
             self.edit_event(rows[0])
 
-    def edit_event(self, row):
+    def edit_event(self, row: int) -> None:
+        """
+        Edit a specific event row in the events table.
+
+        Parameters
+        ----------
+        row : int
+            The index of the row to edit.
+        """
         dialog = EventDialog(self.config, self.events[row], self)
         if dialog.exec_():
             self.events[row] = dialog.event
             self.refresh_events([row])
 
-    def remove_selected(self):
+    def remove_selected(self) -> None:
+        """
+        Remove the currently selected events from the events table.
+        """
         for row in reversed(self.selected_rows()):
             del self.events[row]
         self.refresh_events()
 
-    def repeat_selected(self):
+    def repeat_selected(self) -> None:
+        """
+        Repeat the currently selected events by creating additional copies with a specified interval.
+        """
         events = [self.events[row] for row in self.selected_rows()]
         if not events:
             return
@@ -382,7 +501,15 @@ class ProtocolBuilderDialog(QDialog):
                                    for event, start in zip(events, starts))
             self.refresh_events([first])
 
-    def confirm_discard(self):
+    def confirm_discard(self) -> bool:
+        """
+        Confirm whether to discard unsaved changes.
+
+        Returns
+        -------
+        bool
+            True if the user confirms discarding changes, False otherwise.
+        """
         if self.document_data() == self.saved_data:
             return True
         result = QMessageBox.question(
@@ -390,15 +517,24 @@ class ProtocolBuilderDialog(QDialog):
             QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Cancel)
         return result == QMessageBox.Discard
 
-    def reject(self):
+    def reject(self) -> None:
+        """
+        Override the reject method to confirm discarding unsaved changes before closing the dialog.
+        """
         if self.confirm_discard():
             super().reject()
 
-    def new_protocol(self):
+    def new_protocol(self) -> None:
+        """
+        Create a new protocol, prompting to discard unsaved changes if necessary.
+        """
         if self.confirm_discard():
             self.set_document({'protocol_name': 'Untitled', 'duration': 300, 'sequence': []})
 
-    def open_protocol(self):
+    def open_protocol(self) -> None:
+        """
+        Open an existing protocol, prompting to discard unsaved changes if necessary.
+        """
         paths = self.runner.available_protocol_paths()
         browse = 'Browse for a JSON file…'
         name, accepted = QInputDialog.getItem(
@@ -414,7 +550,15 @@ class ProtocolBuilderDialog(QDialog):
         if path and self.confirm_discard():
             self.load_document(path)
 
-    def load_document(self, path):
+    def load_document(self, path: Path) -> None:
+        """
+        Load a protocol document from the specified path.
+
+        Parameters
+        ----------
+        path : Path
+            The path to the protocol JSON file.
+        """
         try:
             with path.open(encoding='utf-8-sig') as file:
                 data = json.load(file)
@@ -427,13 +571,19 @@ class ProtocolBuilderDialog(QDialog):
             return
         self.set_document(data, path)
 
-    def save_protocol(self):
+    def save_protocol(self) -> None:
+        """
+        Save the current protocol. If the protocol has a path within the user directory, it is saved there; otherwise, the "Save As" dialog is shown.
+        """
         if self.path and self.path.parent == self.runner.user_dir():
             self.write_protocol(self.path)
         else:
             self.save_as()
 
-    def save_as(self):
+    def save_as(self) -> None:
+        """
+        Show the "Save As" dialog to save the current protocol under a new name.
+        """
         default = self.path.stem if self.path else self.name.text()
         if self.path and self.path.parent != self.runner.user_dir():
             default += '_copy'
@@ -461,7 +611,15 @@ class ProtocolBuilderDialog(QDialog):
                 return
         self.write_protocol(path)
 
-    def write_protocol(self, path):
+    def write_protocol(self, path: Path) -> None:
+        """
+        Write the current protocol data to the specified path.
+
+        Parameters
+        ----------
+        path : Path
+            The path to save the protocol JSON file.
+        """
         data = self.document_data()
         try:
             if not data['protocol_name']:
