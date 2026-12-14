@@ -33,7 +33,7 @@ class COMSelectionTests(unittest.TestCase):
             port('COM3', 0x1A86, 0x7523), port('COM9', 0x2341, 0x0042)])
         self.assertEqual(window.record_frame.com_port, 'COM9')
         self.assertTrue(window.record_frame.arduino_selected)
-        self.assertIn('COM9', window.hardware_frame.com_button.text())
+        self.assertEqual(window.hardware_frame.com_button.text(), 'Select board COM port\nCOM9')
 
     def test_startup_leaves_ambiguous_or_unrecognised_ports_unselected(self):
         for ports in ([], [port('COM3', 0x1A86, 0x7523)],
@@ -42,7 +42,8 @@ class COMSelectionTests(unittest.TestCase):
                 window = self.make_window(ports)
                 self.assertIsNone(window.record_frame.com_port)
                 self.assertFalse(window.record_frame.arduino_selected)
-                self.assertEqual(window.hardware_frame.com_button.toolTip(), 'Select COM port')
+                self.assertEqual(window.hardware_frame.com_button.text(), 'Select board COM port')
+                self.assertEqual(window.hardware_frame.com_button.toolTip(), 'Select board COM port')
 
     def test_cancel_keeps_recording_disabled_and_explicit_dry_run_enables_it(self):
         window = self.make_window([])

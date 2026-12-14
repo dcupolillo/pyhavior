@@ -17,6 +17,10 @@ from .button_grid import arrange_buttons
 from .record import RecordFrame
 
 
+_COM_BUTTON_TITLE = 'Select board COM port'
+_HARDWARE_BUTTON_TITLE = 'Hardware configuration'
+
+
 class HardwareFrame(QGroupBox):
     """Device selection, pin configuration, and bench tools."""
 
@@ -116,13 +120,13 @@ class HardwareFrame(QGroupBox):
             self._scan_thread.wait()
 
     def init_entries(self) -> None:
-        self.com_button = QPushButton('Select board COM ports')
+        self.com_button = QPushButton(_COM_BUTTON_TITLE)
         self.com_button.clicked.connect(self.set_com)
 
         self.camera_button = QPushButton('Select Camera')
         self.camera_button.clicked.connect(self.select_camera)
 
-        self.hardware_button = QPushButton('Hardware Configuration')
+        self.hardware_button = QPushButton(_HARDWARE_BUTTON_TITLE)
         self.hardware_button.clicked.connect(self.set_hardware)
 
         self.check_video_button = TestVideoButton(
@@ -141,7 +145,7 @@ class HardwareFrame(QGroupBox):
     def _show_selection(
             button: QPushButton,
             title: str,
-            value: str,
+            value: str | None,
             details: str | None = None
     ) -> None:
         """
@@ -153,15 +157,18 @@ class HardwareFrame(QGroupBox):
             The QPushButton to update.
         title : str
             The title to display above the value.
-        value : str
-            The main value to display.
+        value : str | None
+            The value to display below the title, if available.
         details : str | None, optional
             Optional detailed information for the tooltip, by default None
         """
-        visible = button.fontMetrics().elidedText(
-            value, QtCore.Qt.ElideMiddle, button.minimumWidth() - 24)
-        button.setText(f"{title}\n" + visible.replace('&', '&&'))
-        button.setToolTip(details or value)
+        label = title
+        if value is not None:
+            visible = button.fontMetrics().elidedText(
+                value, QtCore.Qt.ElideMiddle, button.minimumWidth() - 24)
+            label += '\n' + visible.replace('&', '&&')
+        button.setText(label)
+        button.setToolTip(details or value or title)
 
     def update_selection_buttons(self) -> None:
         """Update the selection buttons for COM port and camera."""
@@ -169,10 +176,10 @@ class HardwareFrame(QGroupBox):
             return
 
         frame = self.record_frame
-        port_label = 'Select COM port'
+        port_label = None
         if frame.arduino_selected:
             port_label = frame.com_port or EnterCOMDialog.NO_ARDUINO_LABEL
-        self._show_selection(self.com_button, 'COM port', port_label)
+        self._show_selection(self.com_button, _COM_BUTTON_TITLE, port_label)
 
         camera = frame.camera_device
         camera_name = 'No camera' if camera is None else f'Camera {camera}'
@@ -187,13 +194,13 @@ class HardwareFrame(QGroupBox):
                 config = HardwareConfig.load(path)
             except (HardwareConfigError, OSError):
                 self._show_selection(
-                    self.hardware_button, 'Pin Configuration', 'Unreadable', str(path))
+                    self.hardware_button, _HARDWARE_BUTTON_TITLE, 'Unreadable', str(path))
                 return
             if config.source_path:
                 path = Path(config.source_path)
         else:
             path = HardwareConfig.default_config_path()
-        self._show_selection(self.hardware_button, 'Pin Configuration', path.name, str(path))
+        self._show_selection(self.hardware_button, _HARDWARE_BUTTON_TITLE, path.name, str(path))
 
     def set_com(self) -> None:
         """Open the dialog to select the COM port for the Arduino."""
@@ -222,7 +229,8 @@ class HardwareFrame(QGroupBox):
             return
         port = self.record_frame.com_port
         if port is None:
-            QMessageBox.information(self, 'Test devices', 'Select an Arduino in COM ports first.')
+            QMessageBox.information(
+                self, 'Test devices', f'Select an Arduino using "{_COM_BUTTON_TITLE}" first.')
             return
         try:
             dialog = PinTestDialog(port, SerialMessages(), parent=self)
