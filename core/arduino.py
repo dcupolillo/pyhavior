@@ -231,6 +231,7 @@ class ArduinoBoard:
                     pass
 
     def _drain(self) -> None:
+        """Drain the inbox queue, removing all pending lines."""
         while True:
             try:
                 self._inbox.get_nowait()
@@ -276,8 +277,26 @@ class ArduinoBoard:
             self._send_checked(line, timeout)
         self.write(commands.verbose(False))
 
-    def _send_checked(self, data: bytes, timeout: float) -> None:
-        """Write a command and wait for its OK, in verbose mode."""
+    def _send_checked(
+            self,
+            data: bytes,
+            timeout: float
+    ) -> None:
+        """
+        Write a command and wait for its OK, in verbose mode.
+
+        Parameters
+        ----------
+        data: bytes
+            The command to send to the board.
+        timeout: float
+            How long to wait for the reply, in seconds.
+
+        Raises
+        ------
+        serial.SerialException
+            If the board rejects the command or does not reply within the timeout.
+        """
         text = data.decode('ascii').strip()
         self.write(data)
         deadline = time.monotonic() + timeout
