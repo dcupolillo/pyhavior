@@ -1,26 +1,31 @@
 from PyQt5.QtCore import QEvent, QObject, Qt
 from PyQt5.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QHeaderView, QLabel,
-    QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QSpinBox, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
 from pyhavior.core.arduino import ArduinoBoard
 from pyhavior.core.clock import SessionClock
 from pyhavior.core.hardware import PinConfig
-from pyhavior.core.serial_messages import SerialMessages
+from pyhavior.core.serial_messages import MAX_LONG, SerialMessages
 from pyhavior.core.test_utils.pin_test import PinTest
 from pyhavior.core.threads import SerialThread
 
 
-MAX_HOLD_MS = 1000
+DEFAULT_HOLD_MS = 1000
+HOLD_COLUMN = 4
+
+
+class HoldTimeDelegate(QStyledItemDelegate):
+    def createEditor(self, parent, option, index) -> QSpinBox:
+        editor = QSpinBox(parent)
+        editor.setRange(1, index.data(Qt.UserRole))
+        return editor
 
 
 class PinTestDialog(QDialog):
     """
-    Hold Space to test an output and watch analog input transitions.
-
-    This dialog allows the user to interactively test output pins by holding the Space key
-    and observe the state changes of analog input sensors.
+    Hold Space to test selected outputs and watch analog input transitions.
     """
 
     def __init__(
@@ -37,11 +42,14 @@ class PinTestDialog(QDialog):
         self._port = port
         self._ready = False
         self._closing = False
-        self._held_stop = None
-        self._output_commands = []
+        self._held_stop: bytes | None = None
+        self._output_presets: list[tuple[int, str | None]] = []
         self._sensor_rows = {}
 
-        self.outputs = self._table("Pin", "Label", "Preset", "Mode", "Max hold")
+        self.outputs = self._table("Pin", "Label", "Preset", "Mode", "Max hold (ms)")
+        self.outputs.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.outputs.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed)
+        self.outputs.setItemDelegateForColumn(HOLD_COLUMN, HoldTimeDelegate(self.outputs))
         self.outputs.setEnabled(False)
         self.sensors = self._table("Pin", "Label", "Active when", "State", "Last event")
         self.sensors.setSelectionMode(QAbstractItemView.NoSelection)
@@ -56,8 +64,14 @@ class PinTestDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(self.status)
         layout.addWidget(QLabel("Outputs"))
-        if self._output_commands:
-            layout.addWidget(QLabel("Select an output. Hold Space to activate it and release to stop."))
+        if self._output_presets:
+            instructions = QLabel(
+                "Ctrl-click to select multiple outputs. "
+                "Hold Space to activate the selected outputs and release to stop. "
+                "Double-click Max hold to edit the timer."
+            )
+            instructions.setWordWrap(True)
+            layout.addWidget(instructions)
         else:
             layout.addWidget(QLabel("No outputs configured."))
         layout.addWidget(self.outputs)
@@ -96,7 +110,6 @@ class PinTestDialog(QDialog):
         table.verticalHeader().hide()
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        table.setSelectionMode(QAbstractItemView.SingleSelection)
         return table
 
     @staticmethod
@@ -114,7 +127,9 @@ class PinTestDialog(QDialog):
         row = table.rowCount()
         table.insertRow(row)
         for column, value in enumerate(values):
-            table.setItem(row, column, QTableWidgetItem(value))
+            item = QTableWidgetItem(value)
+            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            table.setItem(row, column, item)
         return row
 
     def _populate(self, messages: SerialMessages) -> None:
@@ -130,20 +145,22 @@ class PinTestDialog(QDialog):
         show_preset_column = False
         for pin in sorted(messages.output_pins()):
             pin_config = config.pins.get(pin, PinConfig())
-            duration = min(MAX_HOLD_MS, pin_config.default_timeout_ms or MAX_HOLD_MS)
+            limit = pin_config.default_timeout_ms or MAX_LONG
+            duration = min(DEFAULT_HOLD_MS, limit)
             presets = sorted(name for name, device in config.devices.items() if device.pin == pin)
             show_pin_presets = len(presets) > 1
             show_preset_column |= show_pin_presets
             for name in presets or [None]:
-                if name is None:
-                    mode = "digital"
-                    start = messages.on_pin(pin, duration_ms=duration)
-                else:
-                    mode = config.devices[name].mode
-                    start = messages.on(name, duration_ms=duration)
-                self._append_row(self.outputs, str(pin), pin_config.label,
-                                 name if show_pin_presets else "", mode, f"{duration} ms")
-                self._output_commands.append((start, messages.off_pin(pin)))
+                mode = "digital" if name is None else config.devices[name].mode
+                row = self._append_row(self.outputs, str(pin), pin_config.label,
+                                       name if show_pin_presets else "", mode, "")
+                hold = self.outputs.item(row, HOLD_COLUMN)
+                hold.setFlags(hold.flags() | Qt.ItemIsEditable)
+                hold.setData(Qt.EditRole, duration)
+                hold.setData(Qt.UserRole, limit)
+                if pin_config.default_timeout_ms:
+                    hold.setToolTip(f"Configured pin limit: {limit} ms")
+                self._output_presets.append((pin, name))
         self.outputs.setColumnHidden(2, not show_preset_column)
 
         for pin, pin_config in sorted(config.pins.items()):
@@ -173,34 +190,52 @@ class PinTestDialog(QDialog):
         """
         kind = event.type()
         if watched is self and kind == QEvent.WindowDeactivate:
-            self._release_output()
+            self._release_outputs()
         if watched is self.outputs:
             if kind == QEvent.FocusOut:
-                self._release_output()
+                self._release_outputs()
             if kind in (QEvent.KeyPress, QEvent.KeyRelease) and event.key() == Qt.Key_Space:
+                if self.outputs.state() == QAbstractItemView.EditingState:
+                    return super().eventFilter(watched, event)
                 if not event.isAutoRepeat():
                     if kind == QEvent.KeyPress:
-                        self._press_output()
+                        self._press_outputs()
                     else:
-                        self._release_output()
+                        self._release_outputs()
                 return True
         return super().eventFilter(watched, event)
 
-    def _press_output(self) -> None:
-        """
-        Press the currently selected output row if ready and not already held.
-        Sends the start command for the output.
-        """
-        row = self.outputs.currentRow()
-        if self._ready and self._held_stop is None and row >= 0:
-            start, self._held_stop = self._output_commands[row]
-            self._test.send(start)
+    def _press_outputs(self) -> None:
+        """Start the selected outputs and remember their stop commands."""
+        if not self._ready or self._held_stop is not None:
+            return
 
-    def _release_output(self) -> None:
-        """
-        Release the currently held output if any.
-        Sends the stop command for the output.
-        """
+        rows = sorted(index.row() for index in self.outputs.selectionModel().selectedRows())
+        if not rows:
+            return
+
+        selected = [(row, *self._output_presets[row]) for row in rows]
+        if len({pin for _, pin, _ in selected}) != len(rows):
+            self.status.setText("Select only one preset per pin, then press Space again.")
+            return
+
+        messages = self._test.messages
+        starts = []
+        stops = []
+        for row, pin, name in selected:
+            duration = self.outputs.item(row, HOLD_COLUMN).data(Qt.EditRole)
+            if name is None:
+                starts.append(messages.on_pin(pin, duration_ms=duration))
+            else:
+                starts.append(messages.on(name, duration_ms=duration))
+            stops.append(messages.off_pin(pin))
+
+        self.status.setText(f"Connected to {self._port}")
+        self._held_stop = b"".join(stops)
+        self._test.send(b"".join(starts))
+
+    def _release_outputs(self) -> None:
+        """Stop the same outputs that were active at key press."""
         if self._held_stop is not None:
             self._test.send(self._held_stop)
             self._held_stop = None
@@ -214,7 +249,7 @@ class PinTestDialog(QDialog):
             return
         self._ready = True
         self.status.setText(f"Connected to {self._port}")
-        if self._output_commands:
+        if self._output_presets:
             self.outputs.setEnabled(True)
             self.outputs.selectRow(0)
             self.outputs.setFocus()

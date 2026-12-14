@@ -10,9 +10,9 @@ try:
     from PyQt5.QtCore import QEvent, Qt
     from PyQt5.QtGui import QKeyEvent
     from PyQt5.QtTest import QTest
-    from PyQt5.QtWidgets import QApplication
+    from PyQt5.QtWidgets import QApplication, QSpinBox
     from pyhavior.core.serial_messages import SerialMessages
-    from pyhavior.gui.dialogs.pin_test import PinTestDialog
+    from pyhavior.gui.dialogs.pin_test import HOLD_COLUMN, PinTestDialog
     from tests.helpers import default_config
     HAVE_QT = True
 except ImportError:
@@ -76,6 +76,24 @@ class PinTestDialogTests(unittest.TestCase):
         self.wait_for(dialog.outputs.isEnabled)
         return dialog, dialog.thread.board, messages
 
+    def click_output(self, dialog, row, modifier=Qt.NoModifier):
+        table = dialog.outputs
+        item = table.item(row, 0)
+        table.scrollToItem(item)
+        QTest.mouseClick(table.viewport(), Qt.LeftButton, modifier,
+                         table.visualItemRect(item).center())
+
+    def edit_hold(self, dialog, row):
+        table = dialog.outputs
+        item = table.item(row, HOLD_COLUMN)
+        table.scrollToItem(item)
+        position = table.visualItemRect(item).center()
+        QTest.mouseClick(table.viewport(), Qt.LeftButton, pos=position)
+        QTest.mouseDClick(table.viewport(), Qt.LeftButton, pos=position)
+        editor = table.findChild(QSpinBox)
+        self.assertIsNotNone(editor)
+        return editor
+
     def test_release_stops_original_pin_and_auto_repeat_is_ignored(self):
         dialog, board, messages = self.make_dialog()
         self.assertEqual(dialog.outputs.currentRow(), 0)
@@ -93,14 +111,86 @@ class PinTestDialogTests(unittest.TestCase):
         self.assertEqual(board.commands.get_nowait(), messages.off_pin(3))
         self.assertTrue(board.commands.empty())
 
-    def test_focus_loss_stops_the_output_and_close_releases_the_board(self):
+    def test_ctrl_click_starts_both_leds_and_release_stops_original_selection(self):
         dialog, board, messages = self.make_dialog()
+        self.click_output(dialog, 5)
+        self.click_output(dialog, 6, Qt.ControlModifier)
+        QTest.keyPress(dialog.outputs, Qt.Key_Space)
+        self.click_output(dialog, 6, Qt.ControlModifier)
+        QTest.keyRelease(dialog.outputs, Qt.Key_Space)
+
+        self.wait_for(lambda: board.commands.qsize() >= 2)
+        self.assertEqual(board.commands.get_nowait(),
+                         messages.on('red_led', 1000) + messages.on('green_led', 1000))
+        self.assertEqual(board.commands.get_nowait(),
+                         messages.off_pin(10) + messages.off_pin(11))
+        self.assertTrue(board.commands.empty())
+
+    def test_editing_max_hold_applies_to_the_next_group_test(self):
+        dialog, board, messages = self.make_dialog()
+        editor = self.edit_hold(dialog, 5)
+        self.assertEqual(editor.value(), 1000)
+        QTest.keyClick(editor, Qt.Key_Space)
+        QTest.keyClick(editor, Qt.Key_A, Qt.ControlModifier)
+        QTest.keyClicks(editor, '1800')
+        QTest.keyClick(editor, Qt.Key_Return)
+
+        self.click_output(dialog, 6, Qt.ControlModifier)
+        QTest.keyClick(dialog.outputs, Qt.Key_Space)
+        self.wait_for(lambda: board.commands.qsize() >= 2)
+        self.assertEqual(board.commands.get_nowait(),
+                         messages.on('red_led', 1800) + messages.on('green_led', 1000))
+        self.assertEqual(board.commands.get_nowait(),
+                         messages.off_pin(10) + messages.off_pin(11))
+        self.assertTrue(board.commands.empty())
+
+    def test_max_hold_editor_respects_the_configured_pin_limit(self):
+        dialog, _, _ = self.make_dialog()
+        editor = self.edit_hold(dialog, 0)
+        self.assertEqual(editor.minimum(), 1)
+        self.assertEqual(editor.maximum(), 250)
+        self.assertEqual(editor.value(), 250)
+        QTest.keyClick(editor, Qt.Key_Escape)
+
+    def test_multiple_presets_for_one_pin_cannot_be_started_together(self):
+        dialog, board, messages = self.make_dialog()
+        self.click_output(dialog, 1, Qt.ControlModifier)
+        QTest.keyClick(dialog.outputs, Qt.Key_Space)
+        self.assertIn('one preset per pin', dialog.status.text())
+
+        self.click_output(dialog, 1, Qt.ControlModifier)
+        QTest.keyClick(dialog.outputs, Qt.Key_Space)
+        self.wait_for(lambda: board.commands.qsize() >= 2)
+        self.assertEqual(board.commands.get_nowait(), messages.on('tone', 250))
+        self.assertEqual(board.commands.get_nowait(), messages.off_pin(3))
+        self.assertTrue(board.commands.empty())
+        self.assertEqual(dialog.status.text(), 'Connected to COM9')
+
+    def test_deselected_current_row_is_not_started(self):
+        dialog, board, messages = self.make_dialog()
+        self.click_output(dialog, 0, Qt.ControlModifier)
+        self.assertEqual(dialog.outputs.currentRow(), 0)
+        QTest.keyClick(dialog.outputs, Qt.Key_Space)
+
+        self.click_output(dialog, 5)
+        QTest.keyClick(dialog.outputs, Qt.Key_Space)
+        self.wait_for(lambda: board.commands.qsize() >= 2)
+        self.assertEqual(board.commands.get_nowait(), messages.on('red_led', 1000))
+        self.assertEqual(board.commands.get_nowait(), messages.off_pin(10))
+        self.assertTrue(board.commands.empty())
+
+    def test_focus_loss_stops_both_outputs_and_close_releases_the_board(self):
+        dialog, board, messages = self.make_dialog()
+        self.click_output(dialog, 5)
+        self.click_output(dialog, 6, Qt.ControlModifier)
         QTest.keyPress(dialog.outputs, Qt.Key_Space)
         self.wait_for(lambda: not board.commands.empty())
-        self.assertEqual(board.commands.get_nowait(), messages.on('tone', 250))
+        self.assertEqual(board.commands.get_nowait(),
+                         messages.on('red_led', 1000) + messages.on('green_led', 1000))
         QApplication.sendEvent(dialog.outputs, QEvent(QEvent.FocusOut))
         self.wait_for(lambda: not board.commands.empty())
-        self.assertEqual(board.commands.get_nowait(), messages.off_pin(3))
+        self.assertEqual(board.commands.get_nowait(),
+                         messages.off_pin(10) + messages.off_pin(11))
         dialog.close()
         self.wait_for(lambda: not dialog.isVisible())
         self.assertTrue(board.closed)
