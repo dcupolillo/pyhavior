@@ -1,6 +1,3 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
-
 import cv2
 import numpy as np
 from PyQt5 import QtGui
@@ -14,7 +11,12 @@ class RecordingWindow(QWidget):
 
     recording_window_closed = pyqtSignal()
 
-    def __init__(self, mouse_id: str = "", experiment: str = "") -> None:
+    def __init__(
+            self,
+            mouse_id: str = "",
+            experiment: str = ""
+    ) -> None:
+        
         super().__init__()
 
         self.setWindowTitle(f"Recording: {mouse_id} - {experiment}")
