@@ -28,7 +28,7 @@ class EnterCOMDialog(QDialog):
         """
         super().__init__()
 
-        self.setWindowTitle('COM ports')
+        self.setWindowTitle('Select board COM port')
         self.setWindowIcon(QIcon('..\\pyhavior_icon.png'))
         self.layout = QGridLayout(self)
 
@@ -48,7 +48,7 @@ class EnterCOMDialog(QDialog):
         if allow_none:
             self.com.addItem(self.NO_ARDUINO_LABEL, None)
 
-        self.com.setPlaceholderText('Select COM port')
+        self.com.setPlaceholderText('COM port')
         self.com.setCurrentIndex(-1)
 
         self.layout.addWidget(self.com, 0, 1, 1, 2)
