@@ -1,6 +1,3 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
-
 import cv2
 import numpy as np
 from PyQt5 import QtGui
@@ -15,6 +12,7 @@ class VideoWindow(QWidget):
     video_window_closed = pyqtSignal()
 
     def __init__(self) -> None:
+        
         super().__init__()
 
         self.setWindowTitle("Live Video Stream")
