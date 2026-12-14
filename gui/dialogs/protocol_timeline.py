@@ -4,7 +4,7 @@ from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QMouseEvent, QPaintEvent, QPainter, QPalette, QPen
 from PyQt5.QtWidgets import QWidget
 
-from core.protocol_runner import ProtocolRunner
+from pyhavior.core.protocol_runner import ProtocolRunner
 
 
 def finite_number(value: float | int | None) -> float | None:
