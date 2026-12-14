@@ -27,6 +27,21 @@ class SequenceEvent:
 
 
 def _number(value, what: str) -> float:
+    """
+    Ensure the value is a finite number and return it as float.
+
+    Parameters
+    ----------
+    value: Any
+        The value to check
+    what: str
+        Description of the value for error messages
+
+    Returns
+    -------
+    float
+        The validated number as a float
+    """
     if (isinstance(value, bool) or not isinstance(value, (int, float))
             or not math.isfinite(value)):
         raise ProtocolError(f"{what} must be a number, got {value!r}")
@@ -260,7 +275,11 @@ class ProtocolRunner:
             action=action,
             duration=seconds)
 
-    def _check_sequence(self, events: list, duration: float) -> tuple:
+    def _check_sequence(
+            self,
+            events: list,
+            duration: float
+    ) -> tuple:
         """
         Check the time-ordered events as a whole.
 
