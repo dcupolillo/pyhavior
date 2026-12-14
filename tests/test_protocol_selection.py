@@ -10,6 +10,7 @@ from PyQt5.QtTest import QSignalSpy
 from PyQt5.QtWidgets import QApplication, QFileDialog
 
 from pyhavior.core import ProtocolRunner
+from pyhavior.gui.frames import HardwareFrame
 from pyhavior.gui.gui import Main
 
 
@@ -24,7 +25,7 @@ class ProtocolSelectionTests(unittest.TestCase):
             user_dir = folder / 'library'
             user_dir.mkdir()
             with patch('serial.tools.list_ports.comports', return_value=[]), \
-                    patch('pyhavior.gui.frames.settings.SettingsFrame.start_camera_scan'):
+                    patch.object(HardwareFrame, 'start_camera_scan'):
                 window = Main()
             self.addCleanup(window.close)
 
