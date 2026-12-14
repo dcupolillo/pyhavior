@@ -37,8 +37,11 @@ class HardwareConfigDialogTests(unittest.TestCase):
         self.assertEqual(dialog.config(), config)
         self.assertEqual(dialog.problems(), [])
         self.assertTrue(dialog.save_button.isEnabled())
-        self.assertEqual(len(dialog._pin_rows), 68)         # Mega: 2-53, 54-69
-        self.assertEqual(dialog.pin_table.rowCount(), 68)
+        self.assertEqual(dialog.pin_table.rowCount(), 52)  # Mega outputs: 2-53
+        self.assertEqual(dialog.sensor_table.rowCount(), 16)
+        self.assertEqual(dialog.tabs.tabText(
+            dialog.tabs.indexOf(dialog.sensor_table.parentWidget())), 'Sensors')
+        self.assertEqual(dialog._sensor_rows[54].pin_label.text().strip(), 'A0 (54)')
 
     def test_changing_board_rebuilds_pins_and_reports_dropped_ones(self):
         dialog = self.make()
@@ -50,9 +53,8 @@ class HardwareConfigDialogTests(unittest.TestCase):
         self.assertEqual(dialog.config().board, 'uno')
         self.assertEqual(dialog.problems(), [])
 
-        # Uno analog pins can be sensors; digital-only ones cannot
-        self.assertEqual(dialog._pin_rows[14].kind.count(), 2)
-        self.assertEqual(dialog._pin_rows[7].kind.count(), 1)
+        self.assertEqual(sorted(dialog._sensor_rows), list(range(14, 20)))
+        self.assertEqual(dialog.sensor_table.rowCount(), 6)
 
     def test_edits_are_validated_and_gate_saving(self):
         dialog = self.make()
@@ -88,12 +90,41 @@ class HardwareConfigDialogTests(unittest.TestCase):
         pin22.use.setChecked(False)
         self.assertNotIn(22, dialog.config().pins)
 
-        # A sensor on an analog pin keeps its threshold
-        nose = dialog._pin_rows[60]
+    def test_sensor_settings_are_read_back(self):
+        dialog = self.make()
+        nose = dialog._sensor_rows[60]
         nose.threshold.setValue(450)
-        nose.below.setChecked(False)
-        watch = dialog.config().pins[60].watch
+        nose.direction.setCurrentIndex(nose.direction.findData(False))
+        nose.label.setText('nose poke')
+        sensor = dialog.config().pins[60]
+        watch = sensor.watch
+        self.assertEqual(sensor.label, 'nose poke')
         self.assertEqual((watch.threshold, watch.active_below), (450, False))
+
+        nose.use.click()
+        self.assertNotIn(60, dialog.config().pins)
+        self.assertFalse(nose.threshold.isEnabled())
+        nose.use.click()
+        self.assertEqual(dialog.config().pins[60], sensor)
+
+    def test_uno_pin_can_switch_between_output_and_watch(self):
+        dialog = self.make(HardwareConfig(board='uno'))
+        output = dialog._pin_rows[14]
+        sensor = dialog._sensor_rows[14]
+        output.use.click()
+        self.assertFalse(sensor.use.isEnabled())
+        self.assertIsNone(dialog.config().pins[14].watch)
+
+        output.use.click()
+        self.assertTrue(sensor.use.isEnabled())
+        sensor.use.click()
+        self.assertFalse(output.use.isEnabled())
+        self.assertIsNotNone(dialog.config().pins[14].watch)
+        self.assertFalse(dialog.add_device_button.isEnabled())
+        self.assertEqual(dialog.problems(), [])
+
+        sensor.use.click()
+        self.assertTrue(output.use.isEnabled())
 
     def test_device_visibility_follows_pin_use(self):
         config = default_config()
@@ -189,6 +220,7 @@ class HardwareConfigDialogTests(unittest.TestCase):
 
                 self.device_row(dialog, 'tone').freq.setValue(4500)
                 dialog._pin_rows[7].use.setChecked(False)
+                dialog._sensor_rows[60].threshold.setValue(450)
                 with patch.object(QFileDialog, 'getSaveFileName',
                                   return_value=(str(export_path), '')):
                     dialog.save_as_button.click()
@@ -197,6 +229,7 @@ class HardwareConfigDialogTests(unittest.TestCase):
                 self.assertIsNone(exported.source_path)
                 self.assertNotIn(7, exported.pins)
                 self.assertNotIn('shock', exported.devices)
+                self.assertEqual(exported.pins[60].watch.threshold, 450)
                 self.assertFalse(session_path.exists())
 
                 dialog.save_button.click()
