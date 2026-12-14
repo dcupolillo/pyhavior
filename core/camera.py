@@ -1,7 +1,8 @@
+from __future__ import annotations
+
 import csv
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 import cv2
 import imageio
@@ -74,6 +75,9 @@ class VideoWriter:
         self.n_written = 0
 
     def open(self) -> None:
+        """
+        Open the video writer and prepare the CSV for timestamps.
+        """
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._writer = imageio.get_writer(
             str(self.path),
@@ -86,6 +90,14 @@ class VideoWriter:
         self._csv.writerow(['frame', 'session_time_s'])
 
     def write(self, frame: Frame) -> None:
+        """
+        Write a frame to the video and log its timestamp.
+
+        Parameters
+        ----------
+        frame: Frame
+            The frame to write, including its session timestamp.
+        """
         if self._writer is None:
             raise RuntimeError("VideoWriter is not open")
         gray = cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY)
@@ -94,6 +106,9 @@ class VideoWriter:
         self.n_written += 1
 
     def close(self) -> None:
+        """
+        Close the video writer and the CSV file.
+        """
         if self._writer is not None:
             self._writer.close()
             self._writer = None
@@ -124,7 +139,7 @@ class Camera:
             self,
             device: int,
             clock: SessionClock,
-            output_path: Optional[str] = None,
+            output_path: str | None = None,
             fps: float = 25,
             flip_horizontal: bool = True
     ) -> None:
@@ -140,11 +155,11 @@ class Camera:
         self.frame_height = 0
 
     @property
-    def video_path(self) -> Optional[str]:
+    def video_path(self) -> str | None:
         return str(self.writer.path) if self.writer else None
 
     @property
-    def timestamps_path(self) -> Optional[str]:
+    def timestamps_path(self) -> str | None:
         return str(self.writer.timestamps_path) if self.writer else None
 
     @property
@@ -172,7 +187,7 @@ class Camera:
                     f"Failed to initialize video writer: {e}\n"
                     f"Path: {self.writer.path}") from e
 
-    def read(self, write: bool = True) -> Optional[Frame]:
+    def read(self, write: bool = True) -> Frame | None:
         """Grab one frame, timestamp it and (optionally) write it to file."""
         if self._cap is None:
             raise CameraError("Camera is not open")
@@ -243,7 +258,7 @@ class CameraPreview:
         self._camera.open()
         self._clock.start()
 
-    def read(self) -> Optional[Frame]:
+    def read(self) -> Frame | None:
         """Grab one frame, or None if the grab failed."""
         return self._camera.read(write=False)
 
