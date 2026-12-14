@@ -1,11 +1,26 @@
 import math
 
 from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QPainter, QPalette, QPen
+from PyQt5.QtGui import QMouseEvent, QPaintEvent, QPainter, QPalette, QPen
 from PyQt5.QtWidgets import QWidget
 
+from core.protocol_runner import ProtocolRunner
 
-def finite_number(value):
+
+def finite_number(value: float | int | None) -> float | None:
+    """
+    Convert a value to a finite float number.
+
+    Parameters
+    ----------
+    value : float | int | None
+        The value to convert.
+
+    Returns
+    -------
+    float | None
+        The finite float value if conversion is successful and the number is finite, otherwise None.
+    """
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError):
@@ -14,7 +29,12 @@ def finite_number(value):
 
 
 class ProtocolTimeline(QWidget):
-    """Preview logical output levels on a shared session time axis."""
+    """
+    Preview logical output levels on a shared session time axis.
+
+    This widget displays the scheduled events for devices and pins over a shared timeline,
+    allowing the user to visualize the timing and duration of each event.
+    """
 
     event_clicked = pyqtSignal(int)
     LABEL_WIDTH = 132
@@ -22,14 +42,35 @@ class ProtocolTimeline(QWidget):
     ROW_HEIGHT = 38
     RIGHT_MARGIN = 32
 
-    def __init__(self, config, parent=None):
+    def __init__(
+            self,
+            config: ProtocolRunner,
+            parent: QWidget = None
+    ) -> None:
+        
         super().__init__(parent)
+        
         self.config = config
         self.duration = 0
         self.lanes = {}
         self.selected = set()
 
-    def set_schedule(self, duration, events):
+    def set_schedule(
+            self,
+            duration: float,
+            events: list[dict]
+    ) -> None:
+        """
+        Set the schedule of events to be displayed on the timeline.
+
+        Parameters
+        ----------
+        duration : float
+            The total duration of the timeline in seconds.
+        events : list[dict]
+            A list of event dictionaries, each containing information about the device, pin,
+            start time, action, and duration.
+        """
         self.duration = duration if duration and duration > 0 else 0
         self.lanes = {}
         active = {}
@@ -68,15 +109,44 @@ class ProtocolTimeline(QWidget):
         self.setMinimumHeight(height)
         self.update()
 
-    def set_selection(self, rows):
+    def set_selection(self, rows: list[int]) -> None:
+        """
+        Set the selected rows in the timeline.
+
+        Parameters
+        ----------
+        rows : list[int]
+            A list of row indices to be selected.
+        """
         self.selected = set(rows)
         self.update()
 
-    def _time_x(self, time):
+    def _time_x(self, time: float) -> float:
+        """
+        Convert a time value to the corresponding x-coordinate on the timeline.
+
+        Parameters
+        ----------
+        time : float
+            The time value in seconds.
+
+        Returns
+        -------
+        float
+            The x-coordinate corresponding to the given time.
+        """
         width = self.width() - self.LABEL_WIDTH - self.RIGHT_MARGIN
         return self.LABEL_WIDTH + (time / self.duration) * width
 
-    def paintEvent(self, event):
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """
+        Paint the timeline widget, including the time axis, lanes, and pulses.
+
+        Parameters
+        ----------
+        event : QPaintEvent
+            The paint event triggering the repaint.
+        """
         painter = QPainter(self)
         palette = self.palette()
         painter.fillRect(event.rect(), palette.base())
@@ -119,7 +189,15 @@ class ProtocolTimeline(QWidget):
                         QPointF(left, low), QPointF(left, high),
                         QPointF(right, high), QPointF(right, low))
 
-    def mousePressEvent(self, event):
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        """
+        Handle mouse press events on the timeline widget.
+
+        Parameters
+        ----------
+        event : QMouseEvent
+            The mouse event triggering the press.
+        """
         if event.button() != Qt.LeftButton or not self.duration:
             return
         row = (event.y() - self.HEADER_HEIGHT) // self.ROW_HEIGHT
