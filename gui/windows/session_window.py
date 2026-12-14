@@ -1,5 +1,3 @@
-""" Session status window: elapsed time and state of a recording session. """
-
 from typing import Optional
 
 from PyQt5 import QtGui
@@ -55,6 +53,7 @@ class SessionWindow(QWidget):
             arduino_text: str,
             video_text: str
     ) -> None:
+        
         super().__init__()
 
         self.clock = clock
@@ -138,8 +137,21 @@ class SessionWindow(QWidget):
     # State set by the controller
     # ------------------------------------------------------------------
 
-    def set_phase(self, phase: str, note: Optional[str] = None) -> None:
+    def set_phase(
+            self,
+            phase: str,
+            note: Optional[str] = None
+    ) -> None:
+        """
+        Set the current phase of the session, such as 'preparing', 'running', 'stopping', or 'finished'.
 
+        Parameters
+        ----------
+        phase : str
+            The new phase of the session.
+        note : Optional[str], optional
+            An optional note to display for the phase, by default None.
+        """
         self._phase = phase
         self.phase_label.setText(note or self.PHASE_TEXT[phase])
         self.phase_label.setStyleSheet(
@@ -161,6 +173,14 @@ class SessionWindow(QWidget):
         self.refresh()
 
     def set_video_status(self, text: str) -> None:
+        """
+        Set the status text for the video component.
+
+        Parameters
+        ----------
+        text : str
+            The status text to display for the video component.
+        """
         self.video_label.setText(text)
 
     def force_close(self) -> None:
@@ -174,13 +194,23 @@ class SessionWindow(QWidget):
     # ------------------------------------------------------------------
 
     def elapsed(self) -> float:
+        """
+        Get the elapsed time of the session.
+
+        Returns
+        -------
+        float
+            The elapsed time in seconds.
+        """
 
         if self._frozen is not None:
             return self._frozen
         return self.clock.now() if self.clock.started else 0.0
 
     def refresh(self) -> None:
-
+        """
+        Refresh the session window display, updating elapsed time, progress, and event information.
+        """
         elapsed = self.elapsed()
         self.elapsed_label.setText(format_time(elapsed))
         self.total_label.setText(f"of {format_time(self.duration)}")
@@ -202,6 +232,12 @@ class SessionWindow(QWidget):
                 f"{last['description']} ({format_time(last['actual'])})")
 
     def _on_button(self) -> None:
+        """
+        Handle the main button click event.
+
+        If the session is finished, close the window.
+        Otherwise, emit a stop request signal.
+        """
 
         if self._phase == 'finished':
             self.close()
@@ -209,7 +245,12 @@ class SessionWindow(QWidget):
             self.stop_requested.emit()
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
+        """
+        Handle the close event for the session window.
 
+        If the window is closable, stop the timer and accept the event.
+        Otherwise, display a hint and ignore the event.
+        """
         if self._closable:
             self._timer.stop()
             event.accept()
