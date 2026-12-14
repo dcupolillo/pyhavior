@@ -139,14 +139,32 @@ class HardwareFrame(QGroupBox):
 
     @staticmethod
     def _show_selection(
-            button: QPushButton, title: str, value: str, details: str | None = None
+            button: QPushButton,
+            title: str,
+            value: str,
+            details: str | None = None
     ) -> None:
+        """
+        Update the text and tooltip of a selection button.
+
+        Parameters
+        ----------
+        button : QPushButton
+            The QPushButton to update.
+        title : str
+            The title to display above the value.
+        value : str
+            The main value to display.
+        details : str | None, optional
+            Optional detailed information for the tooltip, by default None
+        """
         visible = button.fontMetrics().elidedText(
             value, QtCore.Qt.ElideMiddle, button.minimumWidth() - 24)
         button.setText(f"{title}\n" + visible.replace('&', '&&'))
         button.setToolTip(details or value)
 
     def update_selection_buttons(self) -> None:
+        """Update the selection buttons for COM port and camera."""
         if self.record_frame is None:
             return
 
@@ -162,6 +180,7 @@ class HardwareFrame(QGroupBox):
         self._show_selection(self.camera_button, 'Camera', camera_name, camera_details)
 
     def update_hardware_button(self) -> None:
+        """Update the hardware button to reflect the current pin configuration."""
         path = HardwareConfig.default_path()
         if path.exists():
             try:
@@ -177,6 +196,7 @@ class HardwareFrame(QGroupBox):
         self._show_selection(self.hardware_button, 'Pin Configuration', path.name, str(path))
 
     def set_com(self) -> None:
+        """Open the dialog to select the COM port for the Arduino."""
         com_dialog = EnterCOMDialog(allow_none=True)
         if self.record_frame.arduino_selected:
             current = com_dialog.com.findData(self.record_frame.com_port)
@@ -197,6 +217,7 @@ class HardwareFrame(QGroupBox):
             dialog.deleteLater()
 
     def test_pins(self) -> None:
+        """Test the pins on the connected Arduino."""
         if self._pin_test_dialog is not None or not self.test_pins_button.isEnabled():
             return
         port = self.record_frame.com_port
@@ -221,6 +242,7 @@ class HardwareFrame(QGroupBox):
             dialog.deleteLater()
 
     def select_camera(self) -> None:
+        """Open the dialog to select the camera device."""
         if self.preview_active():
             QMessageBox.information(
                 self,
@@ -240,5 +262,6 @@ class HardwareFrame(QGroupBox):
         camera_dialog.exec_()
 
     def _rescan_into(self, dialog: SelectCameraDialog) -> None:
+        """Rescan for cameras and update the given dialog with the results."""
         self.start_camera_scan()
         self._scan_thread.scan_finished.connect(dialog.set_cameras)
