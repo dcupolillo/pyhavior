@@ -116,7 +116,7 @@ class HardwareFrame(QGroupBox):
             self._scan_thread.wait()
 
     def init_entries(self) -> None:
-        self.com_button = QPushButton('COM ports')
+        self.com_button = QPushButton('Select board COM ports')
         self.com_button.clicked.connect(self.set_com)
 
         self.camera_button = QPushButton('Select Camera')
