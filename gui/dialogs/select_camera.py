@@ -1,7 +1,5 @@
-""" Created on October 3, 2025
-    @author: dcupolillo """
+from __future__ import annotations
 
-from typing import Optional
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QDialog, QGridLayout, QLabel, QPushButton, QComboBox
@@ -14,7 +12,7 @@ class SelectCameraDialog(QDialog):
     
     Appears when clicking 'Select Camera' button in Main window.
     The camera list comes from a scan done in the background (see
-    SettingsFrame), so the dialog opens instantly. Pass `cameras=None`
+    HardwareFrame), so the dialog opens instantly. Pass `cameras=None`
     while a scan is still running and call `set_cameras` when it ends.
     """
 
@@ -26,9 +24,24 @@ class SelectCameraDialog(QDialog):
     SCANNING_LABEL = 'Scanning for cameras...'
 
     def __init__(
-            self, cameras: Optional[list] = None, selected_camera: Optional[int] = 0
+            self,
+            cameras: list = None,
+            selected_camera: int = 0
     ) -> None:
+        """
+        Initialize the camera selection dialog.
+
+        Parameters
+        ----------
+        cameras : list, optional
+            List of available cameras, each as a `(index, label)` pair.
+            If None, the dialog shows a scanning placeholder.
+        selected_camera : int, optional
+            Index of the currently selected camera.
+        """
+        
         super().__init__()
+        
         self._selected_camera = selected_camera
 
         self.setWindowTitle('Camera Selection')
@@ -58,7 +71,13 @@ class SelectCameraDialog(QDialog):
             self.set_cameras(cameras)
 
     def show_scanning(self) -> None:
-        """Placeholder state while a background scan is running."""
+        """
+        Placeholder state while a background scan is running.
+
+        Parameters
+        ----------
+        None
+        """
         self.camera_combo.clear()
         self.camera_combo.addItem(self.SCANNING_LABEL, None)
         self.camera_combo.setEnabled(False)
@@ -66,11 +85,25 @@ class SelectCameraDialog(QDialog):
         self.rescan_button.setEnabled(False)
 
     def request_rescan(self) -> None:
+        """
+        Request a rescan for available cameras.
+
+        Parameters
+        ----------
+        None
+        """
         self.show_scanning()
         self.rescan_requested.emit()
 
     def set_cameras(self, cameras: list) -> None:
-        """Fill the combo with `(index, label)` pairs from a finished scan."""
+        """
+        Fill the combo with `(index, label)` pairs from a finished scan.
+
+        Parameters
+        ----------
+        cameras : list
+            List of available cameras, each as a `(index, label)` pair.
+        """
         self.camera_combo.clear()
 
         if not cameras:
@@ -88,8 +121,15 @@ class SelectCameraDialog(QDialog):
         self.ok_button.setEnabled(True)
         self.rescan_button.setEnabled(True)
 
-    def get_selected_camera_index(self) -> Optional[int]:
-        """Camera index of the selected entry, or None for "No camera"."""
+    def get_selected_camera_index(self) -> int | None:
+        """
+        Camera index of the selected entry, or None for "No camera".
+
+        Returns
+        -------
+        int or None
+            The index of the selected camera, or None if "No camera" is selected.
+        """
         return self.camera_combo.currentData()
 
     def get_camera_device(self) -> None:
