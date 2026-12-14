@@ -1,6 +1,7 @@
+from __future__ import annotations
+
 import threading
 import time
-from typing import Optional
 
 
 class SessionClock:
@@ -21,8 +22,8 @@ class SessionClock:
     def __init__(self) -> None:
         self._start_event = threading.Event()
         self._stop_event = threading.Event()
-        self._t0_perf: Optional[float] = None
-        self._t0_wall: Optional[float] = None
+        self._t0_perf: float | None = None
+        self._t0_wall: float | None = None
         self._lock = threading.Lock()
 
     def start(self) -> None:
@@ -38,11 +39,11 @@ class SessionClock:
         """Signal every worker that the session is over. Idempotent."""
         self._stop_event.set()
 
-    def wait_for_start(self, timeout: Optional[float] = None) -> bool:
+    def wait_for_start(self, timeout: float | None = None) -> bool:
         """Block until `start()` is called. Returns False on timeout."""
         return self._start_event.wait(timeout)
 
-    def wait_for_stop(self, timeout: Optional[float] = None) -> bool:
+    def wait_for_stop(self, timeout: float | None = None) -> bool:
         """Block until `stop()` is called. Returns False on timeout."""
         return self._stop_event.wait(timeout)
 
@@ -59,7 +60,7 @@ class SessionClock:
         return self.started and not self.stopped
 
     @property
-    def t0_wall(self) -> Optional[float]:
+    def t0_wall(self) -> float | None:
         """Wall-clock epoch time at start (for labelling only)."""
         return self._t0_wall
 
