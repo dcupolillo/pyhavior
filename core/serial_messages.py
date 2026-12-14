@@ -568,6 +568,7 @@ class SerialMessages:
         return self.commands.stop(pin)
 
     def _watched_pins(self) -> set:
+        """Return the set of pins that are watched as sensors."""
         return {p for p, c in self.config.pins.items() if c.watch}
 
     def output_pins(self) -> set:
@@ -671,10 +672,27 @@ class SensorStateDecoder:
     the hardware configuration.
     """
 
-    def __init__(self, config: HardwareConfig | None = None) -> None:
+    def __init__(
+            self,
+            config: HardwareConfig | None = None
+    ) -> None:
+        
         self.config = HardwareConfig.load() if config is None else config
 
     def interpret(self, data: bytes | str) -> str:
+        """
+        Interpret a line from the board and return a human-readable string.
+
+        Parameters
+        ----------
+        data: bytes | str
+            The line of data from the board.
+
+        Returns
+        -------
+        str
+            A human-readable interpretation of the line.
+        """
         reply = parse_line(data)
         if isinstance(reply, SensorEvent):
             pin_cfg = self.config.pins.get(reply.pin)
