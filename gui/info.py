@@ -1,3 +1,7 @@
+"""
+Information for the .json file used in the application.
+"""
+
 # Information to enter in the .json file
 info = [
     'ID',
