@@ -1,6 +1,3 @@
-"""  Created on Mon Oct 3 14:10:53 2025
-    @author: dcupolillo """
-
 import cv2
 import time
 from tqdm import tqdm
