@@ -1,6 +1,3 @@
-""" Created on Mon Nov 27 15:39:53 2023
-    @author: dcupolillo """
-
 from pathlib import Path
 
 from PyQt5.QtCore import Qt
@@ -32,6 +29,19 @@ class InfoDisplayFrame(QFrame):
 
     @staticmethod
     def _form(title: str) -> QFormLayout:
+        """
+        Create and configure a QFormLayout with a heading.
+
+        Parameters
+        ----------
+        title : str
+            The title to display as the heading of the form.
+
+        Returns
+        -------
+        QFormLayout
+            The configured form layout.
+        """
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         form.setLabelAlignment(Qt.AlignLeft)
@@ -44,7 +54,28 @@ class InfoDisplayFrame(QFrame):
         return form
 
     @staticmethod
-    def _add_field(form: QFormLayout, label: str, initial_value: str) -> QLineEdit:
+    def _add_field(
+        form: QFormLayout,
+        label: str,
+        initial_value: str
+    ) -> QLineEdit:
+        """
+        Add a read-only field to the form layout.
+
+        Parameters
+        ----------
+        form : QFormLayout
+            The form layout to add the field to.
+        label : str
+            The label for the field.
+        initial_value : str
+            The initial value to display in the field.
+
+        Returns
+        -------
+        QLineEdit
+            The created read-only line edit field.
+        """
         field = QLineEdit(initial_value)
         field.setReadOnly(True)
         form.addRow(label, field)
