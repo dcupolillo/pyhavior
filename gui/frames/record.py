@@ -45,6 +45,7 @@ class RecordFrame(QFrame):
             info_display_frame: QFrame = None,
             default_com_port: str | None = None
     ) -> None:
+        
         super().__init__()
 
         self.layout = QHBoxLayout(self)
@@ -86,10 +87,12 @@ class RecordFrame(QFrame):
 
     @property
     def is_recording(self) -> bool:
+        """Return True if a recording session is currently active."""
         return self._phase != 'idle'
 
     @property
     def protocol_name(self) -> str | None:
+        """Return the name of the currently loaded protocol, or None if no protocol is loaded."""
         return self.protocol_path.stem if self.protocol_path is not None else None
 
     def _reset_session_state(self) -> None:
@@ -112,11 +115,12 @@ class RecordFrame(QFrame):
         self._t_stop = None  # session time at which the session was ended
 
     def init_attributes(self) -> None:
-        
+        """Initialize session-related attributes for a new recording session."""
         self.dest_folder_received = False
         self.info_entered_received = False
 
     def init_buttons(self) -> None:
+        """Initialize and configure the record and stop buttons."""
         self.layout.addStretch()
 
         self.record_button = QPushButton('Record')
@@ -133,7 +137,8 @@ class RecordFrame(QFrame):
             self,
             dest_folder: str
     ) -> None:
-    
+        """Handle the selection of the destination folder for recordings."""
+
         self.dest_folder = dest_folder
         self.dest_folder_received = True
         self.check_all_signals_received()
@@ -142,7 +147,7 @@ class RecordFrame(QFrame):
             self,
             com_port: str
     ) -> None:
-    
+        """Handle the selection of the COM port for the Arduino."""
         self.com_port = com_port
         self.arduino_selected = True
         print(f"COM port set to: {self.com_port}")
@@ -150,7 +155,7 @@ class RecordFrame(QFrame):
         self.check_all_signals_received()
 
     def handle_no_arduino(self) -> None:
-        """Run sessions on a dry-run board (no Arduino attached)."""
+        """Handle the case where no Arduino is attached and a dry-run board is used."""
 
         self.com_port = None
         self.arduino_selected = True
@@ -162,14 +167,14 @@ class RecordFrame(QFrame):
             self,
             camera_device: int
     ) -> None:
-        """Handle camera device selection from dialog."""
+        """Handle the selection of the camera device from the dialog."""
     
         self.camera_device = camera_device
         print(f"Camera device set to: {self.camera_device}")
         self.selection_changed.emit()
 
     def handle_no_camera(self) -> None:
-        """Run sessions without recording video."""
+        """Handle the case where no camera is used and sessions run without video."""
 
         self.camera_device = None
         print("Camera disabled: sessions will run without video")
@@ -179,7 +184,7 @@ class RecordFrame(QFrame):
             self,
             data: dict
     ) -> None:
-    
+        """Handle the reception of mouse and video information from the dialog."""
         self.data = data
         self.info_entered_received = True
         
@@ -190,6 +195,7 @@ class RecordFrame(QFrame):
         self.check_all_signals_received()
 
     def handle_protocol_selection(self, name: str | Path) -> None:
+        """Handle the selection of a protocol file from the dialog."""
         if self.is_recording:
             return
 
@@ -205,6 +211,7 @@ class RecordFrame(QFrame):
         self.check_all_signals_received()
 
     def check_all_signals_received(self) -> None:
+        """Enable or disable the record button based on the reception of all required signals."""
         self.record_button.setEnabled(
             not self.is_recording
             and self.dest_folder_received
@@ -218,7 +225,7 @@ class RecordFrame(QFrame):
             title: str,
             message: str
     ) -> None:
-        """Display error message in GUI thread"""
+        """Display error message in the GUI thread."""
         
         msg_box = QMessageBox()
         msg_box.setIcon(QMessageBox.Critical)
@@ -327,7 +334,7 @@ class RecordFrame(QFrame):
         self.serial_thread.start()
 
     def _worker_ready(self, name: str) -> None:
-
+        """Handle the readiness signal from a worker thread."""
         if self._phase != 'preparing':
             return
         self._pending.discard(name)
@@ -367,7 +374,7 @@ class RecordFrame(QFrame):
         self._try_finalize()
 
     def _try_finalize(self) -> None:
-
+        """Attempt to finalize the session if all workers are done."""
         if (self._phase == 'stopping'
                 and self._serial_done and self._video_done):
             self._finalize()
@@ -454,7 +461,7 @@ class RecordFrame(QFrame):
         self._close_session_window()
 
     def _on_prepare_timeout(self) -> None:
-
+        """Handle the timeout event during the preparation phase."""
         if self._phase != 'preparing':
             return
         missing = ', '.join(sorted(self._pending))
@@ -473,6 +480,7 @@ class RecordFrame(QFrame):
         self._worker_ready('video')
 
     def _on_serial_error(self, message: str) -> None:
+        """Handle an error reported by the serial worker thread."""
 
         print(f"Arduino error: {message}")
         if self._phase in ('preparing', 'running'):
@@ -480,6 +488,7 @@ class RecordFrame(QFrame):
             self._end_session()
 
     def _on_video_error(self, message: str) -> None:
+        """Handle an error reported by the video worker thread."""
 
         print(f"Video error: {message}")
 
@@ -537,7 +546,7 @@ class RecordFrame(QFrame):
             self,
             metadata: dict
     ) -> None:
-        """Handle recording metadata from RecordingVideoThread"""
+        """Handle recording metadata from RecordingVideoThread and update the session window."""
         
         # Print metadata properly
         print("Recording metadata:")
@@ -563,7 +572,7 @@ class RecordFrame(QFrame):
                 pass
 
     def _close_recording_window(self) -> None:
-
+        """Close the recording window safely, disconnecting signals."""
         if self.recording_window:
             # Closing it programmatically must not trigger the handler
             try:
@@ -575,13 +584,14 @@ class RecordFrame(QFrame):
             self.recording_window = None
 
     def _close_session_window(self) -> None:
+        """Close the session window safely."""
 
         if self.session_window:
             self.session_window.force_close()
             self.session_window = None
 
     def _report_video(self) -> None:
-
+        """Report the status of the recorded video, including file size and frame count."""
         if not self.camera or not self.camera.video_path:
             return
 
@@ -596,7 +606,7 @@ class RecordFrame(QFrame):
             print("Warning: Video file was not created or is missing")
 
     def _discard_empty_video(self) -> None:
-        """Remove the files of a session that never started."""
+        """Remove the video and timestamp files if the session never recorded any frames."""
 
         if not self.camera or self.camera.n_frames_written:
             return
@@ -608,7 +618,7 @@ class RecordFrame(QFrame):
                 print(f"Could not remove {path}: {e}")
 
     def save_data_to_json(self) -> None:
-        """Save metadata to a .json file according to predefined formatting."""
+        """Save session metadata to a .json file according to predefined formatting."""
         
         filename_path = Path(self.filename)
         base_name = filename_path.stem.split('_')[0]
